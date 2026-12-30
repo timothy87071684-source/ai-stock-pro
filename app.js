@@ -13,20 +13,38 @@ function resolveSymbol(m,input){
  const raw=String(input||"").trim().toUpperCase();
  const byName=WATCH[m].find(x=>x.s===raw||x.n.toUpperCase()===raw);
  const symbol=byName?byName.s:raw.replace(/\s+/g,"");
- if(m==="tw")return "TWSE:"+symbol.replace(/\.TW$/,"");
+ if(m==="tw"){
+  if(symbol.includes(":"))return symbol;
+  if(/\.TWO$/.test(symbol))return "TPEX:"+symbol.replace(/\.TWO$/,"");
+  if(/\.TW$/.test(symbol))return "TWSE:"+symbol.replace(/\.TW$/,"");
+  const tpexSymbols=new Set(["6488"]);
+  return (tpexSymbols.has(symbol)?"TPEX:":"TWSE:")+symbol;
+ }
+ if(symbol.includes(":"))return symbol;
  const exchange=({VRT:"NYSE",TSM:"NYSE",NVDA:"NASDAQ",GOOGL:"NASDAQ",AVGO:"NASDAQ",MRVL:"NASDAQ"})[symbol]||"NASDAQ";
  return exchange+":"+symbol;
 }
 async function loadBars(m,s,interval){
  const root=el(m+"-candles"),tvSymbol=resolveSymbol(m,s);
  const period=interval==="1w"?"1W":interval==="1m"?"1M":"1D";
- const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
  root.innerHTML="";
- const frame=document.createElement("iframe");
- frame.className="tradingview-frame";frame.title="TradingView "+tvSymbol+" K線圖";
- frame.src="https://www.tradingview.com/widgetembed/?"+params.toString();
- frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allowFullscreen=true;
- root.appendChild(frame);
+ if(m==="tw"){
+  const chart=document.createElement("tv-advanced-chart");
+  chart.className="tv-advanced-host";
+  chart.setAttribute("symbol",tvSymbol);
+  chart.setAttribute("interval",period);
+  chart.setAttribute("theme","dark");
+  chart.setAttribute("locale","zh_TW");
+  chart.setAttribute("timezone","Asia/Taipei");
+  root.appendChild(chart);
+ }else{
+  const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
+  const frame=document.createElement("iframe");
+  frame.className="tradingview-frame";frame.title="TradingView "+tvSymbol+" K線圖";
+  frame.src="https://www.tradingview.com/widgetembed/?"+params.toString();
+  frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allowFullscreen=true;
+  root.appendChild(frame);
+ }
  el(m+"-chart-status").textContent="TradingView";
  el(m+"-price").textContent="以圖表報價為準";
  el(m+"-change").textContent="資料可能延遲，依交易所授權";
