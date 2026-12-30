@@ -167,7 +167,7 @@ export default {
             source: "Yahoo Finance"
           };
         } catch (error) {
-          return { id: item.id, name: item.name, ticker: item.ticker, error: error.message, source: "Yahoo Finance" };
+          return { id: item.id, name: item.name, ticker: item.ticker, error: error.message, source: item.id === "twdneer" ? "BIS" : "Yahoo Finance" };
         }
       }));
       return json({ ok: true, source: "Yahoo Finance／臺灣證券交易所 OpenAPI／BIS NEER", fetchedAt: new Date().toISOString(), delayed: true, data: results });
