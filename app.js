@@ -150,7 +150,7 @@ async function loadGlobalQuotes(){
   renderGlobalBrief(usable);
   (payload.data||[]).forEach(item=>{
    const host=el("global-quote-"+item.id);if(!host)return;
-   if(item.error){host.innerHTML='<span class="quote-unavailable">暫時無法取得報價</span>';return;}
+   if(item.error){host.innerHTML='<span class="quote-unavailable">暫時無法取得報價</span><small class="quote-five-day">'+esc(item.error)+'</small>';return;}
    const positive=Number(item.change)>=0;
    const change=item.change==null?"—":(positive?"+":"")+formatGlobalNumber(item.change);
    const pct=item.changePercent==null?"—":(positive?"+":"")+Number(item.changePercent).toFixed(2)+"%";
