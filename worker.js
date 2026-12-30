@@ -87,31 +87,13 @@ export default {
 
     if (url.pathname === "/api/global/news") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-      const feeds = [
-        {
-          category: "美股／總經",
-          sources: [
-            { name: "Yahoo 國際財經", url: "https://tw.stock.yahoo.com/rss?category=intl-markets" },
-            { name: "CNBC 財經", url: "https://www.cnbc.com/id/10000664/device/rss/rss.html" },
-            { name: "CNBC 市場", url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20409666" }
-          ]
-        },
-        {
-          category: "AI／半導體",
-          sources: [
-            { name: "Yahoo NVDA／TSM／AMD", url: "https://feeds.finance.yahoo.com/rss/2.0/headline?s=NVDA,TSM,AMD,AVGO&region=US&lang=en-US" },
-            { name: "Yahoo 台股動態", url: "https://tw.stock.yahoo.com/rss?category=tw-market" },
-            { name: "CNBC 科技", url: "https://www.cnbc.com/id/19854910/device/rss/rss.html" }
-          ]
-        },
-        {
-          category: "台股／產業",
-          sources: [
-            { name: "Yahoo 台股動態", url: "https://tw.stock.yahoo.com/rss?category=tw-market" },
-            { name: "Yahoo 最新新聞", url: "https://tw.stock.yahoo.com/rss?category=news" }
-          ]
-        }
+      const sources = [
+        { name: "CNBC 頭條", category: "全球重大事件", url: "https://www.cnbc.com/id/100003114/device/rss/rss.html" },
+        { name: "CNBC 市場", category: "美股／總經", url: "https://www.cnbc.com/id/10000664/device/rss/rss.html" },
+        { name: "CNBC 科技", category: "AI／半導體", url: "https://www.cnbc.com/id/19854910/device/rss/rss.html" },
+        { name: "CNBC 世界新聞", category: "國際重大事件", url: "https://www.cnbc.com/id/100727362/device/rss/rss.html" }
       ];
+      const urgent = /(breaking|developing|urgent|flash|突發|快訊|緊急|重大|重磅|戰爭|衝突|攻擊|制裁|關稅|tariff|sanction|war\\b|strike|attack|invasion|ceasefire|地震|海嘯|颱風|災害|停火|封鎖|crash|market rout|selloff|sell-off|trading halt|trading suspended|circuit breaker|熔斷|暴跌|崩盤|暴漲|熔斷|Fed|Federal Reserve|rate cut|rate hike|interest rate|降息|升息|緊急降息|緊急升息|emergency meeting|default|bank failure|bankruptcy|破產|倒閉|違約|財報預警|profit warning|重大併購|acquisition|merger|resigns|resignation|辭職|逮捕|arrested|election result|選舉結果)/i;
       const decode = value => value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
         .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
@@ -121,7 +103,7 @@ export default {
         const match = xml.match(new RegExp("<(?:[\\w.-]+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?" + name + ">", "i"));
         return match ? decode(match[1]) : "";
       };
-      const parseFeed = (xml, category, fallbackSource) => {
+      const parseFeed = (xml, category, source) => {
         const blocks = [...xml.matchAll(/<(?:item|entry)\b[^>]*>([\s\S]*?)<\/(?:item|entry)>/gi)].map(match => match[1]);
         return blocks.map(body => {
           const title = tag(body, "title");
@@ -131,57 +113,39 @@ export default {
             if (linkMatch) link = decode(linkMatch[1]);
           }
           const publishedAt = tag(body, "pubDate") || tag(body, "published") || tag(body, "updated");
-          const source = tag(body, "source") || fallbackSource;
           return { title, link, publishedAt, source, category };
-        }).filter(item => item.title && /^https?:\/\//i.test(item.link));
+        }).filter(item => item.title && /^https?:\/\//i.test(item.link) && urgent.test(item.title));
       };
-      const results = await Promise.all(feeds.map(async feed => {
-        const settled = await Promise.all(feed.sources.map(async source => {
-          try {
-            const response = await fetch(source.url, {
-              headers: {
-                "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml",
-                "user-agent": "AI-STOCK-PRO/2.0 (+https://github.com/timothy87071684-source/ai-stock-pro)"
-              },
-              cf: { cacheTtl: 60, cacheEverything: true }
-            });
-            if (!response.ok) throw new Error("HTTP " + response.status);
-            const xml = await response.text();
-            const items = parseFeed(xml, feed.category, source.name);
-            if (!items.length) throw new Error("RSS 無可解析項目");
-            return { source: source.name, items };
-          } catch (error) {
-            return { source: source.name, error: error.message, items: [] };
-          }
-        }));
-        const items = settled.flatMap(result => result.items);
-        return {
-          category: feed.category,
-          count: items.length,
-          providers: settled.filter(result => result.items.length).map(result => result.source),
-          errors: settled.filter(result => result.error).map(result => result.source + ": " + result.error),
-          items
-        };
+      const settled = await Promise.all(sources.map(async source => {
+        try {
+          const response = await fetch(source.url, {
+            headers: {
+              "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml",
+              "user-agent": "Mozilla/5.0 (compatible; AI-STOCK-PRO/2.0)"
+            },
+            cf: { cacheTtl: 60, cacheEverything: true }
+          });
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          const xml = await response.text();
+          const items = parseFeed(xml, source.category, source.name);
+          return { source: source.name, count: items.length, items, error: null };
+        } catch (error) {
+          return { source: source.name, count: 0, items: [], error: error.message };
+        }
       }));
       const seen = new Set();
-      const items = results.flatMap(result => result.items).filter(item => {
+      const items = settled.flatMap(result => result.items).filter(item => {
         const key = item.title.toLowerCase();
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
-      }).sort((a, b) => {
-        const ta = Date.parse(a.publishedAt) || 0;
-        const tb = Date.parse(b.publishedAt) || 0;
-        return tb - ta;
-      }).slice(0, 30);
+      }).sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0)).slice(0, 20);
       return json({
         ok: true,
-        source: [...new Set(results.flatMap(result => result.providers))].join(" + ") || "RSS 新聞來源",
+        source: "CNBC RSS（重大事件關鍵字過濾）",
         fetchedAt: new Date().toISOString(),
         items,
-        feeds: results.map(({category,count,providers,errors}) => ({
-          category, count, providers, errors
-        }))
+        feeds: settled.map(({source,count,error}) => ({source,count,error}))
       });
     }
 
