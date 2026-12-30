@@ -109,14 +109,14 @@ export default {
           const response = await fetch(url, { headers: { "accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 300, cacheEverything: true } });
           if (!response.ok) throw new Error("新聞來源回應 " + response.status);
           const xml = await response.text();
-          const items = [...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].map(match => {
+          const items = xml.split("<item>").slice(1).map(chunk => chunk.split("</item>")[0]).map(body => {
             const body = match[1];
             const title = tag(body, "title");
             const link = tag(body, "link");
             const publishedAt = tag(body, "pubDate");
             const source = tag(body, "source") || "Google News";
             return { title, link, publishedAt, source, category: feed.category };
-          }).filter(item => item.title && /^https?:\\/\\//i.test(item.link));
+          }).filter(item => item.title && (item.link.startsWith("https://") || item.link.startsWith("http://")));
           return { category: feed.category, items };
         } catch (error) {
           return { category: feed.category, error: error.message, items: [] };
