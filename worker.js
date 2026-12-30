@@ -47,10 +47,45 @@ export default {
         { id: "tw", name: "台灣加權指數", ticker: "^TWII" },
         { id: "sox", name: "費城半導體", ticker: "^SOX" },
         { id: "vix", name: "VIX", ticker: "^VIX" },
-        { id: "dxy", name: "美元指數", ticker: "DX-Y.NYB" }
+        { id: "twdneer", name: "台幣名目有效匯率指數（NEER）", ticker: "D.N.B.TW" }
       ];
       const results = await Promise.all(symbols.map(async item => {
         try {
+          if (item.id === "twdneer") {
+            // BIS 日頻名目有效匯率：Daily / Nominal / Broad / Chinese Taipei。
+            const endpoint = "https://stats.bis.org/api/v1/data/WS_EER/D.N.B.TW/all?startPeriod=" +
+              new Date(Date.now() - 45 * 86400000).toISOString().slice(0,10) + "&format=csvfile";
+            const upstream = await fetch(endpoint, {
+              headers: { "accept": "text/csv, application/vnd.sdmx.data+csv;version=1.0.0", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
+              cf: { cacheTtl: 3600, cacheEverything: true }
+            });
+            if (!upstream.ok) throw new Error("BIS NEER 資料回應 " + upstream.status);
+            const csv = (await upstream.text()).trim();
+            const lines = csv.split(/\\r?\\n/);
+            if (lines.length < 2) throw new Error("BIS 尚未提供台幣 NEER 最新資料");
+            const headers = lines[0].split(",").map(value => value.replace(/^"|"$/g, ""));
+            const timeIndex = headers.indexOf("TIME_PERIOD");
+            const valueIndex = headers.indexOf("OBS_VALUE");
+            if (timeIndex < 0 || valueIndex < 0) throw new Error("BIS NEER CSV 欄位格式異常");
+            const observations = lines.slice(1).map(line => {
+              const values = line.split(",").map(value => value.replace(/^"|"$/g, ""));
+              return { date: values[timeIndex], value: Number(values[valueIndex]) };
+            }).filter(point => /^\\d{4}-\\d{2}-\\d{2}$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
+              .sort((a,b) => a.date.localeCompare(b.date));
+            if (observations.length < 2) throw new Error("BIS NEER 有效觀測值不足");
+            const latest = observations[observations.length - 1];
+            const previous = observations[observations.length - 2];
+            const fiveBase = observations.length >= 6 ? observations[observations.length - 6] : null;
+            const change = latest.value - previous.value;
+            return {
+              id: item.id, name: item.name, ticker: item.ticker, price: latest.value,
+              previousClose: previous.value, change, changePercent: change / previous.value * 100,
+              fiveDayChangePercent: fiveBase ? (latest.value / fiveBase.value - 1) * 100 : null,
+              currency: "Index", exchange: "BIS", marketState: "DAILY_CLOSE",
+              dataDate: latest.date, marketTimeISO: new Date(latest.date + "T00:00:00Z").toISOString(),
+              source: "Bank for International Settlements（BIS）日頻廣義 NEER"
+            };
+          }
           if (item.id === "tw") {
             const number = value => { const parsed = Number(String(value ?? "").replace(/,/g, "").trim()); return Number.isFinite(parsed) ? parsed : null; };
             // 優先使用證交所 MIS 加權指數盤中報價；無盤中成交時退回官方日收盤資料。
@@ -135,7 +170,7 @@ export default {
           return { id: item.id, name: item.name, ticker: item.ticker, error: error.message, source: "Yahoo Finance" };
         }
       }));
-      return json({ ok: true, source: "Yahoo Finance／臺灣證券交易所 OpenAPI", fetchedAt: new Date().toISOString(), delayed: true, data: results });
+      return json({ ok: true, source: "Yahoo Finance／臺灣證券交易所 OpenAPI／BIS NEER", fetchedAt: new Date().toISOString(), delayed: true, data: results });
     }
 
     if (url.pathname === "/api/global/news") {
