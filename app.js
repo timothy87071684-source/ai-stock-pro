@@ -19,7 +19,7 @@ function resolveSymbol(m,input){
 }
 async function loadBars(m,s,interval){
  const root=el(m+"-candles"),tvSymbol=resolveSymbol(m,s);
- const period=interval==="1w"?"1W":interval==="1m"?"1M":"1D";
+ const period=interval==="1w"?"W":interval==="1m"?"M":"D";
  root.innerHTML="";
  root.classList.add("tv-widget-host");
  const widget=document.createElement("div");
