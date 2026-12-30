@@ -51,6 +51,26 @@ export default {
       ];
       const results = await Promise.all(symbols.map(async item => {
         try {
+          if (item.id === "tw") {
+            const upstream = await fetch("https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX", {
+              headers: { "accept": "application/json", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
+              cf: { cacheTtl: 300, cacheEverything: true }
+            });
+            if (!upstream.ok) throw new Error("證交所官方行情回應 " + upstream.status);
+            const rows = await upstream.json();
+            const row = Array.isArray(rows) ? rows.find(value => value["指數"] === "發行量加權股價指數") : null;
+            if (!row) throw new Error("證交所尚未提供最新加權指數資料");
+            const number = value => { const parsed = Number(String(value ?? "").replace(/,/g, "").trim()); return Number.isFinite(parsed) ? parsed : null; };
+            const price = number(row["收盤指數"]);
+            const magnitude = number(row["漲跌點數"]);
+            const sign = row["漲跌"] === "-" ? -1 : row["漲跌"] === "+" ? 1 : 0;
+            const change = magnitude === null ? null : magnitude * sign;
+            const changePercent = number(row["漲跌百分比"]);
+            const rocDate = String(row["日期"] || "");
+            const dataDate = /^\\d{7}$/.test(rocDate) ? (Number(rocDate.slice(0, 3)) + 1911) + "-" + rocDate.slice(3, 5) + "-" + rocDate.slice(5, 7) : null;
+            if (price === null || change === null || changePercent === null) throw new Error("證交所加權指數欄位格式異常");
+            return { id: item.id, name: item.name, ticker: item.ticker, price, previousClose: price - change, change, changePercent, fiveDayChangePercent: null, currency: "TWD", exchange: "TWSE", marketTime: null, marketState: "DAILY_CLOSE", dataDate, source: "臺灣證券交易所 OpenAPI" };
+          }
           const endpoint = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(item.ticker));
           endpoint.search = "range=5d&interval=1d";
           const upstream = await fetch(endpoint, {
@@ -82,7 +102,7 @@ export default {
           return { id: item.id, name: item.name, ticker: item.ticker, error: error.message, source: "Yahoo Finance" };
         }
       }));
-      return json({ ok: true, source: "Yahoo Finance", fetchedAt: new Date().toISOString(), delayed: true, data: results });
+      return json({ ok: true, source: "Yahoo Finance／臺灣證券交易所 OpenAPI", fetchedAt: new Date().toISOString(), delayed: true, data: results });
     }
 
     if (url.pathname === "/api/global/news") {
