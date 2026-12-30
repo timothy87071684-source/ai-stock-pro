@@ -173,14 +173,12 @@ async function loadGlobalQuotes(){
 let globalNewsTimer=null;
 function renderGlobalNews(items){
  const host=el("global-news-feed");if(!host)return;
- if(!items.length){host.innerHTML='<div class="empty-state">目前沒有取得新聞，請稍後重新整理。</div>';return;}
- const urgentWords=/(突發|快訊|緊急|制裁|戰爭|攻擊|地震|停火|升息|降息|Fed|Federal Reserve|tariff|tariffs|sanction|war|attack|earthquake|breaking|urgent|crash|halt)/i;
+ if(!items.length){host.innerHTML='<div class="empty-state">目前沒有符合重大事件條件的快訊。系統仍會每分鐘檢查來源；沒有快訊不代表市場沒有變化。</div>';return;}
  host.innerHTML=items.map(item=>{
   const date=item.publishedAt?new Date(item.publishedAt):null;
   const validDate=date&&!Number.isNaN(date.getTime());
   const time=validDate?date.toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"時間未提供";
-  const isUrgent=urgentWords.test(item.title||"");
-  return '<article class="live-news-item '+(isUrgent?'flash-news-item':'')+'"><div class="live-news-meta">'+(isUrgent?'<span class="flash-badge">市場快訊</span>':'')+'<span class="news-category">'+esc(item.category||"市場新聞")+'</span><span>'+esc(item.source||"新聞來源")+' · '+esc(time)+'</span></div><a href="'+esc(item.link)+'" target="_blank" rel="noopener noreferrer">'+esc(item.title)+'</a></article>';
+  return '<article class="live-news-item flash-news-item"><div class="live-news-meta"><span class="flash-badge">重大快訊</span><span class="news-category">'+esc(item.category||"全球重大事件")+'</span><span>'+esc(item.source||"新聞來源")+' · '+esc(time)+'</span></div><a href="'+esc(item.link)+'" target="_blank" rel="noopener noreferrer">'+esc(item.title)+'</a></article>';
  }).join("");
 }
 async function loadGlobalNews(){
