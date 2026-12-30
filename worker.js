@@ -94,31 +94,38 @@ export default {
       ];
       const decode = value => value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
         .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-        .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").trim();
+        .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+        .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
       const tag = (xml, name) => {
-        const match = xml.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + name + ">", "i"));
+        const match = xml.match(new RegExp("<(?:[\\w.-]+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?" + name + ">", "i"));
         return match ? decode(match[1]) : "";
       };
       const results = await Promise.all(feeds.map(async feed => {
         try {
-          const url = new URL("https://news.google.com/rss/search");
-          url.searchParams.set("q", feed.query);
-          url.searchParams.set("hl", "zh-TW");
-          url.searchParams.set("gl", "TW");
-          url.searchParams.set("ceid", "TW:zh-Hant");
-          const response = await fetch(url, { headers: { "accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 30, cacheEverything: true } });
+          const feedUrl = new URL("https://news.google.com/rss/search");
+          feedUrl.searchParams.set("q", feed.query);
+          feedUrl.searchParams.set("hl", "zh-TW");
+          feedUrl.searchParams.set("gl", "TW");
+          feedUrl.searchParams.set("ceid", "TW:zh-Hant");
+          const response = await fetch(feedUrl, { headers: { "accept": "application/rss+xml, application/xml, text/xml", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" }, cf: { cacheTtl: 30, cacheEverything: true } });
           if (!response.ok) throw new Error("新聞來源回應 " + response.status);
           const xml = await response.text();
-          const items = xml.split("<item>").slice(1).map(chunk => chunk.split("</item>")[0]).map(body => {
+          const blocks = [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map(match => match[1]);
+          const items = blocks.map(body => {
             const title = tag(body, "title");
-            const link = tag(body, "link");
-            const publishedAt = tag(body, "pubDate");
+            let link = tag(body, "link");
+            if (!link) {
+              const linkMatch = body.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*\\/?\\s*>/i);
+              if (linkMatch) link = decode(linkMatch[1]);
+            }
+            const publishedAt = tag(body, "pubDate") || tag(body, "published") || tag(body, "updated");
             const source = tag(body, "source") || "Google News";
             return { title, link, publishedAt, source, category: feed.category };
-          }).filter(item => item.title && (item.link.startsWith("https://") || item.link.startsWith("http://")));
-          return { category: feed.category, items };
+          }).filter(item => item.title && /^https?:\\/\\//i.test(item.link));
+          return { category: feed.category, count: items.length, items };
         } catch (error) {
-          return { category: feed.category, error: error.message, items: [] };
+          return { category: feed.category, count: 0, error: error.message, items: [] };
         }
       }));
       const seen = new Set();
@@ -128,7 +135,7 @@ export default {
         seen.add(key);
         return true;
       }).sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()).slice(0, 24);
-      return json({ ok: true, source: "Google News RSS", fetchedAt: new Date().toISOString(), items, feeds: results.map(({category,error}) => ({category,error:error||null})) });
+      return json({ ok: true, source: "Google News RSS", fetchedAt: new Date().toISOString(), items, feeds: results.map(({category,count,error}) => ({category,count,error:error||null})) });
     }
 
     if (url.pathname.startsWith("/api/market/tw/")) {
