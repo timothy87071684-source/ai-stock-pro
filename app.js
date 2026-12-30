@@ -9,30 +9,28 @@ function stockShell(m,s){
 }
 function average(bars,p){return bars.map((b,i)=>i+1<p?null:{time:b.time,value:bars.slice(i-p+1,i+1).reduce((a,x)=>a+x.close,0)/p}).filter(Boolean)}
 function calcRsi(bars,p){let out=[],g=0,l=0;for(let i=1;i<bars.length;i++){let d=bars[i].close-bars[i-1].close;g+=Math.max(d,0);l+=Math.max(-d,0);if(i>=p){if(i>p){let old=bars[i-p].close-bars[i-p-1].close;g-=Math.max(old,0);l-=Math.max(-old,0)}out.push({time:bars[i].time,value:100-100/(1+(l===0?100:g/l))})}}return out}
-function tvSymbol(m,s){
- const symbol=String(s||"").toUpperCase().trim();
- return m==="tw"?"TWSE:"+symbol:"NASDAQ:"+symbol;
+function resolveSymbol(m,input){
+ const raw=String(input||"").trim().toUpperCase();
+ const byName=WATCH[m].find(x=>x.s===raw||x.n.toUpperCase()===raw);
+ const symbol=byName?byName.s:raw.replace(/\s+/g,"");
+ if(m==="tw")return "TWSE:"+symbol.replace(/\.TW$/,"");
+ const exchange=({VRT:"NYSE",TSM:"NYSE",NVDA:"NASDAQ",GOOGL:"NASDAQ",AVGO:"NASDAQ",MRVL:"NASDAQ"})[symbol]||"NASDAQ";
+ return exchange+":"+symbol;
 }
 async function loadBars(m,s,interval){
- const root=el(m+"-candles"),rsi=el(m+"-rsi");
- el(m+"-chart-status").textContent="TradingView 圖表";
+ const root=el(m+"-candles"),tvSymbol=resolveSymbol(m,s);
+ const period=interval==="1w"?"1W":interval==="1m"?"1M":"1D";
+ const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
  root.innerHTML="";
- rsi.classList.add("hidden");
- const widget=document.createElement("tv-advanced-chart");
- widget.setAttribute("symbol",tvSymbol(m,s));
- widget.setAttribute("interval",interval==="1w"?"1W":interval==="1m"?"1M":"1D");
- widget.setAttribute("theme","dark");
- widget.setAttribute("locale","zh_TW");
- widget.setAttribute("autosize","");
- widget.setAttribute("allow_symbol_change","true");
- widget.setAttribute("hide_side_toolbar","false");
- widget.setAttribute("withdateranges","true");
- widget.setAttribute("studies","[\"MASimple@tv-basicstudies\",\"RSI@tv-basicstudies\"]");
- root.appendChild(widget);
+ const frame=document.createElement("iframe");
+ frame.className="tradingview-frame";frame.title="TradingView "+tvSymbol+" K線圖";
+ frame.src="https://www.tradingview.com/widgetembed/?"+params.toString();
+ frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allowFullscreen=true;
+ root.appendChild(frame);
  el(m+"-chart-status").textContent="TradingView";
- el(m+"-price").textContent="請看圖表報價";
- el(m+"-change").textContent="行情延遲狀態依交易所授權";
- el(m+"-meta").textContent="資料來源：TradingView 嵌入圖表｜股票行情可能延遲，非保證即時";
+ el(m+"-price").textContent="以圖表報價為準";
+ el(m+"-change").textContent="資料可能延遲，依交易所授權";
+ el(m+"-meta").textContent="圖表代號："+tvSymbol+"｜TradingView 嵌入圖表，非保證即時";
 }
 function draw(m,bars){
  let root=el(m+"-candles"),rr=el(m+"-rsi");root.innerHTML="";rr.innerHTML="";
@@ -55,6 +53,7 @@ function init(m){
  el(m+"-ranking").innerHTML='<div class="empty-state">真實行情、財報及籌碼資料接通並完成品質檢查後，才會產生日／週／中期觀察名單。</div>';
  el(m+"-themes").innerHTML='<div class="empty-state">待接入真實成交量、產業分類及資金資料；目前不顯示示意強度分數。</div>';
  el(m+"-search").addEventListener("click",()=>stockShell(m,input.value.trim()||"—"));
+ input.addEventListener("keydown",event=>{if(event.key==="Enter")stockShell(m,input.value.trim()||"—")});
  document.querySelectorAll("#"+m+" [data-symbol]").forEach(b=>b.addEventListener("click",()=>{input.value=b.dataset.symbol;stockShell(m,b.dataset.symbol)}));
  document.querySelectorAll("#"+m+" [data-interval]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("#"+m+" [data-interval]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadBars(m,input.value.trim(),b.dataset.interval)}));
 }
