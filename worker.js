@@ -66,10 +66,14 @@ export default {
           const previous = Number(meta.chartPreviousClose ?? meta.previousClose);
           if (!Number.isFinite(price)) throw new Error("目前沒有有效報價");
           const change = Number.isFinite(previous) ? price - previous : null;
+          const closes = (result.indicators?.quote?.[0]?.close || []).filter(value => Number.isFinite(Number(value))).map(Number);
+          const firstClose = closes.length > 1 ? closes[0] : null;
+          const fiveDayChangePercent = firstClose && firstClose !== 0 ? (price / firstClose - 1) * 100 : null;
           return {
             id: item.id, name: item.name, ticker: item.ticker,
             price, previousClose: Number.isFinite(previous) ? previous : null,
             change, changePercent: Number.isFinite(previous) && previous !== 0 ? change / previous * 100 : null,
+            fiveDayChangePercent,
             currency: meta.currency || "", exchange: meta.exchangeName || "",
             marketTime: meta.regularMarketTime || null, marketState: meta.marketState || "UNKNOWN",
             source: "Yahoo Finance"
