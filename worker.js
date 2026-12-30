@@ -72,7 +72,8 @@ export default {
             return { id: item.id, name: item.name, ticker: item.ticker, price, previousClose: price - change, change, changePercent, fiveDayChangePercent: null, currency: "TWD", exchange: "TWSE", marketTime: null, marketState: "DAILY_CLOSE", dataDate, source: "臺灣證券交易所 OpenAPI" };
           }
           const endpoint = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(item.ticker));
-          endpoint.search = "range=5d&interval=1d";
+          // 取足夠日線，避免把 chartPreviousClose（區間基準）誤當前一交易日收盤。
+          endpoint.search = "range=1mo&interval=1d";
           const upstream = await fetch(endpoint, {
             headers: { "accept": "application/json", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
             cf: { cacheTtl: 60, cacheEverything: true }
@@ -83,16 +84,21 @@ export default {
           if (!result?.meta) throw new Error(payload?.chart?.error?.description || "沒有行情資料");
           const meta = result.meta;
           const price = Number(meta.regularMarketPrice);
-          const previous = Number(meta.chartPreviousClose ?? meta.previousClose);
           if (!Number.isFinite(price)) throw new Error("目前沒有有效報價");
+          const rawCloses = result.indicators?.quote?.[0]?.close || [];
+          const closes = rawCloses.filter(value => value !== null && value !== undefined && Number.isFinite(Number(value))).map(Number);
+          // 日線最後一根是最近交易日；以前一根日線收盤作為單日漲跌基準。
+          // 不使用 meta.chartPreviousClose，因為它可能是整段圖表區間的基準價。
+          const previous = closes.length >= 2 ? closes[closes.length - 2] : Number(meta.previousClose);
           const change = Number.isFinite(previous) ? price - previous : null;
-          const closes = (result.indicators?.quote?.[0]?.close || []).filter(value => Number.isFinite(Number(value))).map(Number);
-          const firstClose = closes.length > 1 ? closes[0] : null;
-          const fiveDayChangePercent = firstClose && firstClose !== 0 ? (price / firstClose - 1) * 100 : null;
+          const changePercent = Number.isFinite(previous) && previous !== 0 ? change / previous * 100 : null;
+          // 近五個交易日：以目前價格相對五個交易日前的收盤價計算。
+          const fiveDayBase = closes.length >= 6 ? closes[closes.length - 6] : null;
+          const fiveDayChangePercent = fiveDayBase && fiveDayBase !== 0 ? (price / fiveDayBase - 1) * 100 : null;
           return {
             id: item.id, name: item.name, ticker: item.ticker,
             price, previousClose: Number.isFinite(previous) ? previous : null,
-            change, changePercent: Number.isFinite(previous) && previous !== 0 ? change / previous * 100 : null,
+            change, changePercent,
             fiveDayChangePercent,
             currency: meta.currency || "", exchange: meta.exchangeName || "",
             marketTime: meta.regularMarketTime || null, marketState: meta.marketState || "UNKNOWN", marketTimeISO: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : null,
