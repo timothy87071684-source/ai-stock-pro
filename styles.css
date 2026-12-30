@@ -90,3 +90,23 @@ tv-advanced-chart{display:block;width:100%;height:100%;min-height:460px}
 .market-alerts p{color:var(--muted);margin:8px 0 0}
 .market-alerts ul{margin:8px 0 0;padding-left:20px;color:var(--red);line-height:1.9}
 @media(max-width:560px){.market-stance{align-items:flex-start;flex-direction:column}.market-stance p{text-align:left;max-width:none}}
+
+/* Global macro event watchlist */
+.global-event-panel{margin-top:14px}
+.event-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.event-heading h2{font-size:18px;margin:4px 0}
+.event-date{font-size:10px;color:var(--muted)}
+.event-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.event-card{min-width:0;padding:14px;background:#0c1727;border:1px solid var(--line);border-radius:11px}
+.event-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.event-type{font-size:10px;padding:4px 7px;border-radius:6px;border:1px solid var(--line)}
+.event-type.policy{color:var(--amber);border-color:#6e572b}
+.event-type.rates{color:var(--blue);border-color:#285276}
+.event-type.inflation{color:#c6a3ff;border-color:#59427d}
+.event-card h3{font-size:15px;margin:12px 0 9px}
+.event-card p{font-size:11px;line-height:1.75;color:#b9c8da;margin:8px 0}
+.event-card p b{color:var(--text)}
+.event-card a{display:inline-block;margin-top:8px;color:var(--blue);font-size:11px;text-decoration:none}
+.event-card a:hover{text-decoration:underline}
+.event-footnote{font-size:10px;line-height:1.7;color:var(--muted);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+@media(max-width:850px){.event-grid{grid-template-columns:1fr}}
