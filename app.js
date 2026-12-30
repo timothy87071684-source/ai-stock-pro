@@ -154,7 +154,7 @@ async function loadGlobalQuotes(){
    const positive=Number(item.change)>=0;
    const change=item.change==null?"—":(positive?"+":"")+formatGlobalNumber(item.change);
    const pct=item.changePercent==null?"—":(positive?"+":"")+Number(item.changePercent).toFixed(2)+"%";
-   const subline=item.id==="tw"?"證交所官方收盤 · "+(item.dataDate||"日期未提供"):(item.marketTimeISO?"資料時間 "+new Date(item.marketTimeISO).toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})+" · "+({REGULAR:"交易中",PRE:"盤前",POST:"盤後",CLOSED:"已收盤"}[item.marketState]||"時間狀態未知"):"資料時間未提供");
+   const subline=item.id==="tw"?"證交所官方收盤 · "+(item.dataDate||"日期未提供"):(item.marketTimeISO?"資料時間 "+new Date(item.marketTimeISO).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})+" · "+({REGULAR:"交易中",PRE:"盤前",POST:"盤後",CLOSED:"已收盤"}[item.marketState]||"時間狀態未知"):"資料時間未提供");
    host.innerHTML='<strong>'+formatGlobalNumber(item.price)+'</strong><span class="'+(positive?"quote-up":"quote-down")+'">'+change+' ('+pct+')<small class="quote-five-day">'+esc(subline)+'</small></span>';
   });
   if(status)status.textContent="美股／VIX／美元：Yahoo Finance（延遲或最近交易日資料） · 台股：證交所官方收盤資料 · 本頁為分市場最近可用資料，非同步即時報價 · 檢查時間 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW");
