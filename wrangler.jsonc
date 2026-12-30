@@ -3,6 +3,9 @@
   "name": "ai-stock-pro",
   "main": "./worker.js",
   "compatibility_date": "2026-12-30",
+  "secrets": {
+    "required": ["FUGLE_API_KEY"]
+  },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
