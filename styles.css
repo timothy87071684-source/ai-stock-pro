@@ -76,3 +76,17 @@ tv-advanced-chart{display:block;width:100%;height:100%;min-height:460px}
 .brief-risk{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;color:#b9c8da;font-size:12px;line-height:2}
 .brief-risk b{color:var(--text)}
 @media(max-width:700px){.brief-grid{grid-template-columns:1fr}}
+
+/* Global market signals and rule-based alerts */
+.market-stance{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:#0c1727;margin:0 0 12px}
+.market-stance small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
+.market-stance strong{font-size:19px}
+.market-stance p{margin:0;color:#b9c8da;font-size:12px;line-height:1.7;text-align:right;max-width:58%}
+.market-stance.positive strong{color:var(--green)}
+.market-stance.caution strong{color:var(--red)}
+.market-stance.neutral strong{color:var(--amber)}
+.market-alerts{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font-size:12px}
+.market-alerts>b{font-size:13px}
+.market-alerts p{color:var(--muted);margin:8px 0 0}
+.market-alerts ul{margin:8px 0 0;padding-left:20px;color:var(--red);line-height:1.9}
+@media(max-width:560px){.market-stance{align-items:flex-start;flex-direction:column}.market-stance p{text-align:left;max-width:none}}
