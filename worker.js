@@ -134,15 +134,39 @@ export default {
         }
       }));
       const seen = new Set();
-      const items = settled.flatMap(result => result.items).filter(item => {
+      const rawItems = settled.flatMap(result => result.items).filter(item => {
         const key = item.title.toLowerCase();
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       }).sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0)).slice(0, 20);
+      const translateTitle = async title => {
+        if (/[\\u3400-\\u9fff]/.test(title)) return title;
+        try {
+          const endpoint = new URL("https://translate.googleapis.com/translate_a/single");
+          endpoint.search = new URLSearchParams({ client: "gtx", sl: "auto", tl: "zh-TW", dt: "t", q: title }).toString();
+          const response = await fetch(endpoint, { cf: { cacheTtl: 3600, cacheEverything: true } });
+          if (!response.ok) return title;
+          const result = await response.json();
+          const translated = (result[0] || []).map(part => part[0] || "").join("").trim();
+          return translated || title;
+        } catch (_) { return title; }
+      };
+      const classify = title => {
+        const text = title.toLowerCase();
+        const bull = /(beats? estimates?|earnings beat|raises? forecast|upgrade[ds]?|price target raised|record (high|profit|revenue)|surges?|rallies|soars?|jumps?|growth accelerat|rate cut|降息|獲利成長|優於預期|上調展望|調升目標|大漲|飆升|創新高|利多|核准|批准|達成協議)/i.test(text);
+        const bear = /(miss(es|ed)? estimates?|cuts? forecast|downgrade[ds]?|price target (cut|lowered)|profit warning|layoffs?|recession|inflation accelerat|rate hike|war|attack|sanction|tariff|default|bank failure|bankruptcy|sell-?off|rout|crash|plunges?|tumbles?|slumps?|falls? sharply|暴跌|崩盤|衰退|裁員|下修|不如預期|違約|破產|倒閉|升息|戰爭|攻擊|制裁|關稅|利空|地緣政治緊張)/i.test(text);
+        if (bull && !bear) return { sentiment: "偏多", sentimentReason: "消息內容偏正面" };
+        if (bear && !bull) return { sentiment: "偏空", sentimentReason: "消息內容偏負面" };
+        return { sentiment: "中性／待觀察", sentimentReason: "影響方向需視後續細節判斷" };
+      };
+      const items = await Promise.all(rawItems.map(async item => {
+        const titleZh = await translateTitle(item.title);
+        return { ...item, originalTitle: item.title, title: titleZh, ...classify(item.title + " " + titleZh) };
+      }));
       return json({
         ok: true,
-        source: "CNBC RSS（重大事件關鍵字過濾）",
+        source: "CNBC RSS（繁體中文翻譯與關鍵字情緒初判）",
         fetchedAt: new Date().toISOString(),
         items,
         feeds: settled.map(({source,count,error}) => ({source,count,error}))
