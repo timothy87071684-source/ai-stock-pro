@@ -22,10 +22,10 @@
     <main>
       <section id="global" class="page active">
         <div class="section-head"><div><p class="eyebrow">GLOBAL MARKET</p><h1>全球市場總覽</h1></div><span class="tag green">全球行情監控</span></div>
-        <div class="global-intro panel"><b>全球市場行情觀察</b><p>追蹤美股、台股、半導體、VIX 與美元走勢。各市場依最近可用行情分開判讀；台股採證交所官方收盤資料，美股、VIX 與美元採 Yahoo Finance，可能延遲。不同市場交易時間不同，本區不是同步即時報價。</p></div>
+        <div class="global-intro panel"><b>全球市場行情觀察</b><p>追蹤台指期全、那斯達克期全、台股現貨、費半、VIX 與美元走勢。期貨採 Yahoo Finance 近月／連續合約行情，可能延遲；台股現貨採證交所官方收盤資料。不同市場交易時間不同，本區不是同步即時報價。</p></div>
         <div class="global-market-grid">
-          <article class="panel global-market-card"><div class="global-card-head"><b>S&P 500</b><small>美國大型股</small></div><div id="global-quote-spx" class="global-quote"><span class="quote-loading">讀取行情…</span></div></article>
-          <article class="panel global-market-card"><div class="global-card-head"><b>NASDAQ 100</b><small>美國科技股</small></div><div id="global-quote-nasdaq" class="global-quote"><span class="quote-loading">讀取行情…</span></div></article>
+          <article class="panel global-market-card"><div class="global-card-head"><b>台指期全</b><small>台股期貨近月連續</small></div><div id="global-quote-txf" class="global-quote"><span class="quote-loading">讀取行情…</span></div></article>
+          <article class="panel global-market-card"><div class="global-card-head"><b>那斯達克期全</b><small>E-mini Nasdaq-100 期貨</small></div><div id="global-quote-nqf" class="global-quote"><span class="quote-loading">讀取行情…</span></div></article>
           <article class="panel global-market-card"><div class="global-card-head"><b>台灣加權指數</b><small>台灣股市</small></div><div id="global-quote-tw" class="global-quote"><span class="quote-loading">讀取行情…</span></div></article>
           <article class="panel global-market-card"><div class="global-card-head"><b>費城半導體</b><small>半導體景氣</small></div><div id="global-quote-sox" class="global-quote"><span class="quote-loading">讀取行情…</span></div></article>
           <article class="panel global-market-card"><div class="global-card-head"><b>VIX 波動率</b><small>市場風險情緒</small></div><div id="global-quote-vix" class="global-quote"><span class="quote-loading">讀取行情…</span></div></article>
@@ -38,7 +38,7 @@
           <div id="global-news-feed" class="live-news-feed"><div class="empty-state">正在取得最新市場新聞…</div></div>
           <div class="event-footnote">快訊標題自動翻譯為繁體中文，點選「查看英文原文」可核對原文。偏多／偏空為依標題關鍵字的自動初步判讀，非完整事件分析，可能誤判；重大消息仍請點入原始報導確認。來源 CNBC RSS，更新可能延遲或漏報。</div>
         </section>
-        <div id="global-data-status" class="global-data-status">行情資料載入中…</div><div class="global-disclaimer">資料說明：台股加權指數採證交所官方收盤資料，卡片標示資料日期；美股、VIX 與美元來源為 Yahoo Finance，顯示最近可用交易時間及市場狀態。不同市場交易時間不一致，市場摘要分開判讀，不混合不同交易日。此處非同步即時報價，也不代表法人實際買賣或資金流向。</div>
+        <div id="global-data-status" class="global-data-status">行情資料載入中…</div><div class="global-disclaimer">資料說明：台指期全與那斯達克期全採 Yahoo Finance 期貨行情；台股加權指數採證交所官方收盤資料，卡片標示資料日期；費半、VIX 與美元來源為 Yahoo Finance，顯示最近可用交易時間及市場狀態。不同市場交易時間不一致，市場摘要分開判讀，不混合不同交易日。此處非同步即時報價，也不代表法人實際買賣或資金流向。</div>
       </section>
 
       <section id="tw" class="page">
@@ -72,6 +72,6 @@
     <footer>AI STOCK PRO 2.0 · 個人投資研究工具 · 目前為展示模式，非投資建議</footer>
   </div>
   <script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="./app.js?v=20261230-global-audit-v3"></script>
+  <script src="./app.js?v=20261230-futures-switch-v1"></script>
 </body>
 </html>
