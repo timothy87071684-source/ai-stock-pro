@@ -5,7 +5,7 @@ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;",
 function stockShell(m,s){
  const item=WATCH[m].find(x=>x.s===s.toUpperCase())||{s:s.toUpperCase(),n:"自訂觀察標的"};
  el(m+"-stock").innerHTML='<div class="stock-card"><article class="panel"><div class="stock-main"><div><div class="symbol">'+esc(item.s)+'</div><div class="company">'+esc(item.n)+'</div></div><div><div class="price" id="'+m+'-price">等待行情</div><div class="change" id="'+m+'-change">尚未取得資料</div></div></div><div class="data-meta" id="'+m+'-meta">資料來源：尚未連接｜時間：—</div><div class="health"><div><span>基本面</span><b>待接資料</b><span>財報與估值</span></div><div><span>籌碼面</span><b>待接資料</b><span>法人與成交</span></div><div><span>技術面</span><b>待計算</b><span>依歷史 OHLC 計算</span></div></div><p class="notice">目前不顯示模擬價格或假評分。取得合法行情及財務／籌碼資料後才會產生診斷。</p></article><article class="panel chart-panel"><div class="panel-title"><div><p class="eyebrow">TRADINGVIEW-STYLE CHART</p><h2>OHLC K 線與技術指標</h2></div><span class="tag amber" id="'+m+'-chart-status">等待資料</span></div><div class="chart-tools"><div class="intervals"><button class="interval-btn active" data-interval="1d" data-market="'+m+'">日線</button><button class="interval-btn" data-interval="1w" data-market="'+m+'">週線</button><button class="interval-btn" data-interval="1m" data-market="'+m+'">月線</button></div><div class="indicator-toggles"><label><input type="checkbox" data-indicator="ma20" checked> MA20</label><label><input type="checkbox" data-indicator="ma60" checked> MA60</label><label><input type="checkbox" data-indicator="rsi"> RSI14</label></div></div><div id="'+m+'-candles" class="tv-chart"></div><div id="'+m+'-rsi" class="rsi-chart hidden"></div><div class="chart-legend">TradingView Lightweight Charts · OHLC、成交量、MA20／MA60、RSI14</div></article></div>';
- loadBars(m,item.s,"1d");
+ if(m==="tw"){el("tw-candles").innerHTML='<div class="chart-empty"><b>台股圖表已改為點選載入</b><small>選擇上方「日線、週線或月線」即可開啟 TradingView 圖表；暫時不呼叫 Fugle API。</small></div>';el("tw-chart-status").textContent="待點選載入";el("tw-price").textContent="請由圖表查看";el("tw-change").textContent="TradingView 價格資訊依交易所授權";el("tw-meta").textContent="台股圖表：點選日／週／月線後載入";}else{loadBars(m,item.s,"1d");}
 }
 function average(bars,p){return bars.map((b,i)=>i+1<p?null:{time:b.time,value:bars.slice(i-p+1,i+1).reduce((a,x)=>a+x.close,0)/p}).filter(Boolean)}
 function calcRsi(bars,p){let out=[],g=0,l=0;for(let i=1;i<bars.length;i++){let d=bars[i].close-bars[i-1].close;g+=Math.max(d,0);l+=Math.max(-d,0);if(i>=p){if(i>p){let old=bars[i-p].close-bars[i-p-1].close;g-=Math.max(old,0);l-=Math.max(-old,0)}out.push({time:bars[i].time,value:100-100/(1+(l===0?100:g/l))})}}return out}
@@ -43,7 +43,7 @@ async function updateTwQuote(symbol){
 }
 async function loadBars(m,s,interval){
  const root=el(m+"-candles");
- if(m!=="tw"){
+ if(m==="us"||m==="tw"){
   const tvSymbol=resolveSymbol(m,s),period=interval==="1w"?"1W":interval==="1m"?"1M":"1D";
   const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
   root.innerHTML="";
@@ -105,4 +105,21 @@ function init(m){
  document.querySelectorAll("#"+m+" [data-interval]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("#"+m+" [data-interval]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadBars(m,input.value.trim(),b.dataset.interval)}));
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));b.classList.add("active");el(b.dataset.tab).classList.add("active")}));
-init("tw");init("us");
+
+function initGlobal(){
+ const items=[
+  {id:"global-spx",name:"S&P 500",symbol:"SP:SPX"},
+  {id:"global-nasdaq",name:"NASDAQ 100",symbol:"NASDAQ:NDX"},
+  {id:"global-tw",name:"台灣加權指數",symbol:"TWSE:TAIEX"},
+  {id:"global-sox",name:"費城半導體",symbol:"NASDAQ:SOX"},
+  {id:"global-vix",name:"VIX 波動率",symbol:"CBOE:VIX"},
+  {id:"global-dxy",name:"美元指數",symbol:"TVC:DXY"}
+ ];
+ items.forEach(item=>{
+  const host=el(item.id);if(!host)return;
+  const p=new URLSearchParams({symbol:item.symbol,interval:"D",theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"1",hide_side_toolbar:"1",allow_symbol_change:"0",save_image:"0",details:"0",hotlist:"0",calendar:"0",withdateranges:"0"});
+  const frame=document.createElement("iframe");frame.className="global-market-frame";frame.title=item.name+" TradingView 圖表";frame.src="https://www.tradingview.com/widgetembed/?"+p.toString();frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";host.appendChild(frame);
+ });
+}
+
+initGlobal();init("tw");init("us");
