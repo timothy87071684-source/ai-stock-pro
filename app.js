@@ -109,6 +109,24 @@ document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{doc
 function formatGlobalNumber(value){
  return Number(value).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
+function renderGlobalBrief(data){
+ const byId=Object.fromEntries(data.map(item=>[item.id,item]));
+ const valid=id=>Number.isFinite(Number(byId[id]?.changePercent));
+ const pct=id=>Number(byId[id]?.changePercent);
+ const groups=[["美股大盤",["spx","nasdaq"]],["半導體",["sox"]],["台股",["tw"]]];
+ const lines=groups.map(([label,ids])=>{
+  const available=ids.filter(valid);if(!available.length)return label+"：尚無資料";
+  const avg=available.reduce((sum,id)=>sum+pct(id),0)/available.length;
+  return label+"："+(avg>0.15?"偏強":avg< -0.15?"偏弱":"震盪")+"（"+(avg>0?"+":"")+avg.toFixed(2)+"%）";
+ });
+ const risk=valid("vix")?(pct("vix")>=8?"VIX 上升，市場避險情緒升溫":pct("vix")<=-8?"VIX 下滑，市場壓力暫緩":"VIX 變動有限，風險情緒中性"):"VIX：資料不足";
+ const usd=valid("dxy")?(pct("dxy")>=0.25?"美元走強，留意對風險資產的壓力":pct("dxy")<=-0.25?"美元走弱，美元壓力稍緩":"美元變動有限"):"美元：資料不足";
+ const up=["spx","nasdaq","sox","tw"].filter(id=>valid(id)&&pct(id)>0).length;
+ const count=["spx","nasdaq","sox","tw"].filter(valid).length;
+ const breadth=count?up+"/"+count+" 個主要股市指標上漲":"主要股市指標資料不足";
+ const host=el("global-market-brief");if(!host)return;
+ host.innerHTML='<div class="brief-top"><b>市場方向觀察</b><span>依指數價格變化推估，非法人資金流</span></div><div class="brief-grid">'+lines.map(line=>'<div class="brief-item">'+esc(line)+'</div>').join("")+'</div><div class="brief-risk"><b>市場廣度：</b>'+esc(breadth)+'<br><b>風險情緒：</b>'+esc(risk)+'<br><b>美元環境：</b>'+esc(usd)+'</div>';
+}
 async function loadGlobalQuotes(){
  const status=el("global-data-status");
  if(status)status.textContent="行情資料載入中…";
@@ -116,6 +134,8 @@ async function loadGlobalQuotes(){
   const response=await fetch("/api/global/markets",{cache:"no-store"});
   const payload=await response.json();
   if(!response.ok||!payload.ok)throw new Error(payload.error||"全球行情服務暫時無法使用");
+  const usable=(payload.data||[]).filter(item=>!item.error);
+  renderGlobalBrief(usable);
   (payload.data||[]).forEach(item=>{
    const host=el("global-quote-"+item.id);if(!host)return;
    if(item.error){host.innerHTML='<span class="quote-unavailable">暫時無法取得報價</span>';return;}
