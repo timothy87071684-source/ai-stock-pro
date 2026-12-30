@@ -93,9 +93,9 @@ export default {
             };
           }
           if (item.id === "twdneer") {
-            // BIS 日頻名目有效匯率：Daily / Nominal / Broad / Chinese Taipei。
-            const endpoint = "https://stats.bis.org/api/v1/data/WS_EER/D.N.B.TW/all?startPeriod=" +
-              new Date(Date.now() - 45 * 86400000).toISOString().slice(0,10) + "&format=csvfile";
+            // BIS 已確認的台灣月頻名目廣義 NEER 序列：Monthly / Nominal / Broad / Chinese Taipei。
+            const endpoint = "https://stats.bis.org/api/v1/data/WS_EER/M.N.B.TW/all?startPeriod=" +
+              new Date(Date.now() - 400 * 86400000).toISOString().slice(0,7) + "&format=csvfile";
             const upstream = await fetch(endpoint, {
               headers: { "accept": "text/csv, application/vnd.sdmx.data+csv;version=1.0.0", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
               cf: { cacheTtl: 3600, cacheEverything: true }
