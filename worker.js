@@ -26,6 +26,10 @@ export default {
       }});
     }
 
+    if (url.pathname === "/api/health") {
+      return json({ ok: true, fugleKeyConfigured: Boolean(env.FUGLE_API_KEY) });
+    }
+
     if (url.pathname.startsWith("/api/market/tw/")) {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       if (!env.FUGLE_API_KEY) return json({ error: "FUGLE_API_KEY 尚未設定在 Worker Secret" }, 503);
