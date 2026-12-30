@@ -170,6 +170,33 @@ async function loadGlobalQuotes(){
   ["spx","nasdaq","tw","sox","vix","dxy"].forEach(id=>{const host=el("global-quote-"+id);if(host)host.innerHTML='<span class="quote-unavailable">報價暫不可用</span>'});
  }
 }
+let globalNewsTimer=null;
+function renderGlobalNews(items){
+ const host=el("global-news-feed");if(!host)return;
+ if(!items.length){host.innerHTML='<div class="empty-state">目前沒有取得新聞，請稍後重新整理。</div>';return;}
+ host.innerHTML=items.map(item=>{
+  const date=item.publishedAt?new Date(item.publishedAt):null;
+  const time=date&&!Number.isNaN(date.getTime())?date.toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"時間未提供";
+  return '<article class="live-news-item"><div class="live-news-meta"><span class="news-category">'+esc(item.category||"市場新聞")+'</span><span>'+esc(item.source||"新聞來源")+' · '+esc(time)+'</span></div><a href="'+esc(item.link)+'" target="_blank" rel="noopener noreferrer">'+esc(item.title)+'</a></article>';
+ }).join("");
+}
+async function loadGlobalNews(){
+ const host=el("global-news-feed"),stamp=el("global-news-updated"),button=el("global-news-refresh");
+ if(button)button.disabled=true;
+ if(host&& !host.dataset.loaded)host.innerHTML='<div class="empty-state">正在取得最新市場新聞…</div>';
+ try{
+  const response=await fetch("/api/global/news",{cache:"no-store"});
+  const payload=await response.json();
+  if(!response.ok||!payload.ok)throw new Error(payload.error||"新聞服務暫時無法使用");
+  renderGlobalNews(payload.items||[]);
+  if(stamp)stamp.textContent="更新 "+new Date(payload.fetchedAt||Date.now()).toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false});
+  if(host)host.dataset.loaded="1";
+ }catch(error){
+  console.error("Global news error:",error);
+  if(host)host.innerHTML='<div class="empty-state">新聞暫時無法載入，請稍後再試。<br>'+esc(error.message)+'</div>';
+  if(stamp)stamp.textContent="更新失敗";
+ }finally{if(button)button.disabled=false;}
+}
 function initGlobal(){
  loadGlobalQuotes();
 }
