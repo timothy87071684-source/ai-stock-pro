@@ -20,17 +20,33 @@ function resolveSymbol(m,input){
 async function loadBars(m,s,interval){
  const root=el(m+"-candles"),tvSymbol=resolveSymbol(m,s);
  const period=interval==="1w"?"1W":interval==="1m"?"1M":"1D";
- const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
  root.innerHTML="";
- const frame=document.createElement("iframe");
- frame.className="tradingview-frame";frame.title="TradingView "+tvSymbol+" K線圖";
- frame.src="https://www.tradingview.com/widgetembed/?"+params.toString();
- frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allowFullscreen=true;
- root.appendChild(frame);
- el(m+"-chart-status").textContent="TradingView";
+ root.classList.add("tv-widget-host");
+ const widget=document.createElement("div");
+ widget.className="tradingview-widget-container";
+ widget.style.width="100%";
+ widget.style.height="100%";
+ const mount=document.createElement("div");
+ mount.className="tradingview-widget-container__widget";
+ mount.style.width="100%";
+ mount.style.height="100%";
+ widget.appendChild(mount);
+ const script=document.createElement("script");
+ script.type="text/javascript";
+ script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+ script.async=true;
+ script.textContent=JSON.stringify({
+  autosize:true,symbol:tvSymbol,interval:period,timezone:"Asia/Taipei",
+  theme:"dark",style:"1",locale:"zh_TW",allow_symbol_change:true,
+  calendar:false,hide_side_toolbar:false,hide_top_toolbar:false,
+  support_host:"https://www.tradingview.com"
+ });
+ widget.appendChild(script);
+ root.appendChild(widget);
+ el(m+"-chart-status").textContent="載入 TradingView 圖表";
  el(m+"-price").textContent="以圖表報價為準";
  el(m+"-change").textContent="資料可能延遲，依交易所授權";
- el(m+"-meta").textContent="圖表代號："+tvSymbol+"｜TradingView 嵌入圖表，非保證即時";
+ el(m+"-meta").textContent="圖表代號："+tvSymbol+"｜TradingView 官方嵌入元件，非保證即時";
 }
 function draw(m,bars){
  let root=el(m+"-candles"),rr=el(m+"-rsi");root.innerHTML="";rr.innerHTML="";
