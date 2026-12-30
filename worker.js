@@ -91,8 +91,8 @@ export default {
           }
           if (item.id === "twdneer") {
             // BIS 已確認的台灣月頻名目廣義 NEER 序列：Monthly / Nominal / Broad / Chinese Taipei。
-            const endpoint = "https://stats.bis.org/api/v1/data/WS_EER/M.N.B.TW/all?startPeriod=" +
-              new Date(Date.now() - 400 * 86400000).toISOString().slice(0,7) + "&format=csvfile";
+            const endpoint = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_EER/1.0/M.N.B.TW?lastNObservations=12&startPeriod=" +
+              new Date(Date.now() - 400 * 86400000).toISOString().slice(0,7) + "&format=csv";
             const upstream = await fetch(endpoint, {
               headers: { "accept": "text/csv, application/vnd.sdmx.data+csv;version=1.0.0", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
               cf: { cacheTtl: 3600, cacheEverything: true }
