@@ -113,19 +113,37 @@ function renderGlobalBrief(data){
  const byId=Object.fromEntries(data.map(item=>[item.id,item]));
  const valid=id=>byId[id]?.changePercent!=null&&Number.isFinite(Number(byId[id].changePercent));
  const pct=id=>Number(byId[id]?.changePercent);
+ const five=id=>byId[id]?.fiveDayChangePercent!=null&&Number.isFinite(Number(byId[id].fiveDayChangePercent))?Number(byId[id].fiveDayChangePercent):null;
  const groups=[["美股大盤",["spx","nasdaq"]],["半導體",["sox"]],["台股",["tw"]]];
  const lines=groups.map(([label,ids])=>{
   const available=ids.filter(valid);if(!available.length)return label+"：尚無資料";
   const avg=available.reduce((sum,id)=>sum+pct(id),0)/available.length;
   return label+"："+(avg>0.15?"偏強":avg< -0.15?"偏弱":"震盪")+"（"+(avg>0?"+":"")+avg.toFixed(2)+"%）";
  });
- const risk=valid("vix")?(pct("vix")>=8?"VIX 上升，市場避險情緒升溫":pct("vix")<=-8?"VIX 下滑，市場壓力暫緩":"VIX 變動有限，風險情緒中性"):"VIX：資料不足";
- const usd=valid("dxy")?(pct("dxy")>=0.25?"美元走強，留意對風險資產的壓力":pct("dxy")<=-0.25?"美元走弱，美元壓力稍緩":"美元變動有限"):"美元：資料不足";
- const up=["spx","nasdaq","sox","tw"].filter(id=>valid(id)&&pct(id)>0).length;
- const count=["spx","nasdaq","sox","tw"].filter(valid).length;
- const breadth=count?up+"/"+count+" 個主要股市指標上漲":"主要股市指標資料不足";
+ const risk=valid("vix")?(Number(byId.vix.price)>=30?"VIX 高於 30，市場壓力偏高":Number(byId.vix.price)>=25?"VIX 高於 25，波動風險升高":pct("vix")>=8?"VIX 單日明顯上升，避險情緒升溫":pct("vix")<=-8?"VIX 明顯回落，避險情緒降溫":"VIX 水準與日變化未顯示明顯警訊"):"VIX：資料不足";
+ const usd=valid("dxy")?(pct("dxy")>=0.5?"美元單日走強，留意風險資產壓力":pct("dxy")<=-0.5?"美元單日走弱，美元壓力稍緩":"美元單日變動不大"):"美元：資料不足";
+ const breadthIds=["spx","nasdaq","sox","tw"].filter(valid);
+ const up=breadthIds.filter(id=>pct(id)>0).length;
+ const breadth=breadthIds.length?up+"/"+breadthIds.length+" 個主要股市指標上漲":"主要股市指標資料不足";
+ const fiveIds=["spx","nasdaq","sox","tw"].filter(id=>five(id)!==null);
+ const fiveAvg=fiveIds.length?fiveIds.reduce((sum,id)=>sum+five(id),0)/fiveIds.length:null;
+ const fiveText=fiveAvg===null?"五日趨勢：資料不足":"主要指數五日平均 "+(fiveAvg>0?"+":"")+fiveAvg.toFixed(2)+"%";
+ const alerts=[];
+ if(valid("spx")&&pct("spx")<=-1.5)alerts.push("標普 500 單日跌幅達 1.5% 以上");
+ if(valid("nasdaq")&&pct("nasdaq")<=-2)alerts.push("NASDAQ 100 單日跌幅達 2% 以上");
+ if(valid("sox")&&pct("sox")<=-3)alerts.push("費城半導體單日跌幅達 3% 以上");
+ if(valid("tw")&&pct("tw")<=-2)alerts.push("台灣加權指數單日跌幅達 2% 以上");
+ if(valid("vix")&&Number(byId.vix.price)>=25)alerts.push("VIX 已達 25，波動風險升高");
+ if(valid("vix")&&pct("vix")>=10)alerts.push("VIX 單日上升 10% 以上");
+ if(valid("dxy")&&pct("dxy")>=0.5)alerts.push("美元指數單日上升 0.5% 以上");
+ const equityIds=["spx","nasdaq","sox","tw"].filter(id=>valid(id));
+ const equityAvg=equityIds.length?equityIds.reduce((sum,id)=>sum+pct(id),0)/equityIds.length:null;
+ const vixLevel=valid("vix")?Number(byId.vix.price):null;
+ let stance="中性觀望",stanceClass="neutral",stanceWhy="主要指數訊號未形成一致方向，留意後續變化。";
+ if(equityAvg!==null&&equityAvg>=0.5&&(vixLevel===null||vixLevel<25)){stance="風險偏好改善";stanceClass="positive";stanceWhy="主要股市指數平均上漲，且 VIX 未達高波動門檻。";}
+ else if((equityAvg!==null&&equityAvg<=-1)||(vixLevel!==null&&vixLevel>=25)){stance="風險偏好轉弱";stanceClass="caution";stanceWhy="主要指數走弱或 VIX 偏高，宜提高風險警覺。";}
  const host=el("global-market-brief");if(!host)return;
- host.innerHTML='<div class="brief-top"><b>市場方向觀察</b><span>依指數價格變化推估，非法人資金流</span></div><div class="brief-grid">'+lines.map(line=>'<div class="brief-item">'+esc(line)+'</div>').join("")+'</div><div class="brief-risk"><b>市場廣度：</b>'+esc(breadth)+'<br><b>風險情緒：</b>'+esc(risk)+'<br><b>美元環境：</b>'+esc(usd)+'</div>';
+ host.innerHTML='<div class="brief-top"><b>全球市場方向與風險判讀</b><span>依指數價格規則化判讀，非投資建議</span></div><div class="market-stance '+stanceClass+'"><div><small>整體風險偏好</small><strong>'+stance+'</strong></div><p>'+stanceWhy+'</p></div><div class="brief-grid">'+lines.map(line=>'<div class="brief-item">'+esc(line)+'</div>').join("")+'</div><div class="brief-risk"><b>市場廣度：</b>'+esc(breadth)+'<br><b>中期動能：</b>'+esc(fiveText)+'<br><b>波動風險：</b>'+esc(risk)+'<br><b>美元環境：</b>'+esc(usd)+'</div><div class="market-alerts"><b>市場警示</b>'+(alerts.length?'<ul>'+alerts.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':'<p>目前未觸發預設的劇烈波動警示。</p>')+'</div>';
 }
 async function loadGlobalQuotes(){
  const status=el("global-data-status");
