@@ -68,3 +68,12 @@ tv-advanced-chart{display:block;width:100%;height:100%;min-height:460px}
 .quote-up{color:#ff7185}.quote-down{color:#42d6a0}
 .quote-loading,.quote-unavailable{color:var(--muted);font-size:11px}
 .global-data-status{color:var(--muted);font-size:11px;padding:10px 2px 0}
+
+.global-market-brief{margin-top:14px}
+.brief-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.brief-top b{font-size:15px}.brief-top span{font-size:10px;color:var(--muted)}
+.brief-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.brief-item{background:#0c1727;border:1px solid var(--line);border-radius:9px;padding:12px;font-size:12px}
+.brief-risk{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;color:#b9c8da;font-size:12px;line-height:2}
+.brief-risk b{color:var(--text)}
+@media(max-width:700px){.brief-grid{grid-template-columns:1fr}}
