@@ -118,7 +118,7 @@ export default {
         .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
         .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
       const tag = (xml, name) => {
-        const match = xml.match(new RegExp("<(?:[\w.-]+:)?" + name + "(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?" + name + ">", "i"));
+        const match = xml.match(new RegExp("<(?:[\\w.-]+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?" + name + ">", "i"));
         return match ? decode(match[1]) : "";
       };
       const parseFeed = (xml, category, fallbackSource) => {
