@@ -160,10 +160,10 @@ async function loadGlobalQuotes(){
    const positive=Number(item.change)>=0;
    const change=item.change==null?"—":(positive?"+":"")+formatGlobalNumber(item.change);
    const pct=item.changePercent==null?"—":(positive?"+":"")+Number(item.changePercent).toFixed(2)+"%";
-   const fiveDay=item.fiveDayChangePercent==null?"5日 —":"5日 "+(item.fiveDayChangePercent>=0?"+":"")+Number(item.fiveDayChangePercent).toFixed(2)+"%";
-   host.innerHTML='<strong>'+formatGlobalNumber(item.price)+'</strong><span class="'+(positive?"quote-up":"quote-down")+'">'+change+' ('+pct+')<small class="quote-five-day">'+fiveDay+'</small></span>';
+   const subline=item.id==="tw"?"證交所盤後 · "+(item.dataDate||"日期未提供"):(item.fiveDayChangePercent==null?"5日 —":"5日 "+(item.fiveDayChangePercent>=0?"+":"")+Number(item.fiveDayChangePercent).toFixed(2)+"%");
+   host.innerHTML='<strong>'+formatGlobalNumber(item.price)+'</strong><span class="'+(positive?"quote-up":"quote-down")+'">'+change+' ('+pct+')<small class="quote-five-day">'+esc(subline)+'</small></span>';
   });
-  if(status)status.textContent="資料來源 Yahoo Finance · "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW")+" · 報價可能延遲";
+  if(status)status.textContent="美股／VIX／美元：Yahoo Finance（可能延遲） · 台股：證交所官方盤後資料 · 檢查時間 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW")+" · 報價可能延遲";
  }catch(error){
   console.error("Global market data error:",error);
   if(status)status.textContent="全球行情暫時無法取得，請稍後重新整理頁面";
