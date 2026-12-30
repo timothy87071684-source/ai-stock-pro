@@ -29,14 +29,31 @@ async function loadBars(m,s,interval){
  const period=interval==="1w"?"1W":interval==="1m"?"1M":"1D";
  root.innerHTML="";
  if(m==="tw"){
-  const chart=document.createElement("tv-advanced-chart");
-  chart.className="tv-advanced-host";
-  chart.setAttribute("symbol",tvSymbol);
-  chart.setAttribute("interval",period);
-  chart.setAttribute("theme","dark");
-  chart.setAttribute("locale","zh_TW");
-  chart.setAttribute("timezone","Asia/Taipei");
-  root.appendChild(chart);
+  root.innerHTML='<div class="chart-loading">正在載入 TradingView 台股圖表…</div>';
+  try{
+   await import("https://widgets.tradingview-widget.com/w/en/tv-advanced-chart.js");
+   if(!customElements.get("tv-advanced-chart"))throw new Error("TradingView 元件尚未註冊");
+   const chart=document.createElement("tv-advanced-chart");
+   chart.setAttribute("symbol",tvSymbol);
+   chart.setAttribute("interval",period);
+   chart.setAttribute("theme","dark");
+   chart.setAttribute("locale","zh_TW");
+   chart.setAttribute("timezone","Asia/Taipei");
+   chart.style.display="block";
+   chart.style.width="100%";
+   chart.style.height="100%";
+   chart.style.minHeight="560px";
+   root.replaceChildren(chart);
+  }catch(error){
+   console.error("Taiwan TradingView chart load failed:",error);
+   const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
+   const frame=document.createElement("iframe");
+   frame.className="tradingview-frame";frame.title="TradingView "+tvSymbol+" K線圖";
+   frame.src="https://www.tradingview.com/widgetembed/?"+params.toString();
+   frame.loading="eager";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allowFullscreen=true;
+   root.replaceChildren(frame);
+   el(m+"-chart-status").textContent="TradingView（備援嵌入）";
+  }
  }else{
   const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
   const frame=document.createElement("iframe");
