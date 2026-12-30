@@ -21,28 +21,14 @@ async function loadBars(m,s,interval){
  const root=el(m+"-candles"),tvSymbol=resolveSymbol(m,s);
  const period=interval==="1w"?"W":interval==="1m"?"M":"D";
  root.innerHTML="";
- root.classList.add("tv-widget-host");
- const widget=document.createElement("div");
- widget.className="tradingview-widget-container";
- widget.style.width="100%";
- widget.style.height="100%";
- const mount=document.createElement("div");
- mount.className="tradingview-widget-container__widget";
- mount.style.width="100%";
- mount.style.height="100%";
- widget.appendChild(mount);
- const script=document.createElement("script");
- script.type="text/javascript";
- script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
- script.async=true;
- script.textContent=JSON.stringify({
-  autosize:true,symbol:tvSymbol,interval:period,timezone:"Asia/Taipei",
-  theme:"dark",style:"1",locale:"zh_TW",allow_symbol_change:true,
-  calendar:false,hide_side_toolbar:false,hide_top_toolbar:false,
-  support_host:"https://www.tradingview.com"
- });
- widget.appendChild(script);
- root.appendChild(widget);
+ const frame=document.createElement("iframe");
+ frame.className="tradingview-frame";
+ frame.title="TradingView "+tvSymbol+" K線圖";
+ frame.src="./chart.html?symbol="+encodeURIComponent(tvSymbol)+"&interval="+encodeURIComponent(period);
+ frame.loading="eager";
+ frame.referrerPolicy="strict-origin-when-cross-origin";
+ frame.allowFullscreen=true;
+ root.appendChild(frame);
  el(m+"-chart-status").textContent="載入 TradingView 圖表";
  el(m+"-price").textContent="以圖表報價為準";
  el(m+"-change").textContent="資料可能延遲，依交易所授權";
