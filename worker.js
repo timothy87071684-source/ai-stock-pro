@@ -38,6 +38,49 @@ export default {
       });
     }
 
+
+    if (url.pathname === "/api/global/markets") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const symbols = [
+        { id: "spx", name: "S&P 500", ticker: "^GSPC" },
+        { id: "nasdaq", name: "NASDAQ 100", ticker: "^NDX" },
+        { id: "tw", name: "台灣加權指數", ticker: "^TWII" },
+        { id: "sox", name: "費城半導體", ticker: "^SOX" },
+        { id: "vix", name: "VIX", ticker: "^VIX" },
+        { id: "dxy", name: "美元指數", ticker: "DX-Y.NYB" }
+      ];
+      const results = await Promise.all(symbols.map(async item => {
+        try {
+          const endpoint = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(item.ticker));
+          endpoint.search = "range=5d&interval=1d";
+          const upstream = await fetch(endpoint, {
+            headers: { "accept": "application/json", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
+            cf: { cacheTtl: 60, cacheEverything: true }
+          });
+          if (!upstream.ok) throw new Error("上游行情服務回應 " + upstream.status);
+          const payload = await upstream.json();
+          const result = payload?.chart?.result?.[0];
+          if (!result?.meta) throw new Error(payload?.chart?.error?.description || "沒有行情資料");
+          const meta = result.meta;
+          const price = Number(meta.regularMarketPrice);
+          const previous = Number(meta.chartPreviousClose ?? meta.previousClose);
+          if (!Number.isFinite(price)) throw new Error("目前沒有有效報價");
+          const change = Number.isFinite(previous) ? price - previous : null;
+          return {
+            id: item.id, name: item.name, ticker: item.ticker,
+            price, previousClose: Number.isFinite(previous) ? previous : null,
+            change, changePercent: Number.isFinite(previous) && previous !== 0 ? change / previous * 100 : null,
+            currency: meta.currency || "", exchange: meta.exchangeName || "",
+            marketTime: meta.regularMarketTime || null, marketState: meta.marketState || "UNKNOWN",
+            source: "Yahoo Finance"
+          };
+        } catch (error) {
+          return { id: item.id, name: item.name, ticker: item.ticker, error: error.message, source: "Yahoo Finance" };
+        }
+      }));
+      return json({ ok: true, source: "Yahoo Finance", fetchedAt: new Date().toISOString(), delayed: true, data: results });
+    }
+
     if (url.pathname.startsWith("/api/market/tw/")) {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       if (!env.FUGLE_API_KEY) return json({ error: "FUGLE_API_KEY 尚未設定在 Worker Secret" }, 503);
