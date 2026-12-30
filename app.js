@@ -1,32 +1,57 @@
-const TW=[
- {s:"2330",n:"台積電",p:"示意行情",c:"+2.40%",score:94},
- {s:"2449",n:"京元電子",p:"示意行情",c:"+3.25%",score:89},
- {s:"2317",n:"鴻海",p:"示意行情",c:"+1.10%",score:86},
- {s:"2382",n:"廣達",p:"示意行情",c:"+2.08%",score:84},
- {s:"3017",n:"奇鋐",p:"示意行情",c:"+4.10%",score:82},
- {s:"2308",n:"台達電",p:"示意行情",c:"+1.80%",score:80},
- {s:"3661",n:"世芯-KY",p:"示意行情",c:"+1.50%",score:78},
- {s:"3711",n:"日月光投控",p:"示意行情",c:"+1.20%",score:77},
- {s:"3037",n:"欣興",p:"+2.10%",score:75},
- {s:"3653",n:"健策",p:"示意行情",c:"+1.70%",score:73}
-];
-const US=[
- {s:"NVDA",n:"NVIDIA",p:"示意行情",c:"+2.50%",score:96},
- {s:"GOOGL",n:"Alphabet",p:"示意行情",c:"+1.80%",score:92},
- {s:"AVGO",n:"Broadcom",p:"示意行情",c:"+2.10%",score:90},
- {s:"MRVL",n:"Marvell",p:"示意行情",c:"+3.20%",score:87},
- {s:"VRT",n:"Vertiv",p:"示意行情",c:"+1.60%",score:85},
- {s:"MSFT",n:"Microsoft",p:"示意行情",c:"+1.20%",score:83},
- {s:"AMZN",n:"Amazon",p:"示意行情",c:"+1.40%",score:81},
- {s:"AMD",n:"AMD",p:"示意行情",c:"+2.20%",score:79},
- {s:"TSLA",n:"Tesla",p:"示意行情",c:"+0.90%",score:76},
- {s:"ANET",n:"Arista Networks",p:"示意行情",c:"+1.30%",score:74}
-];
-const THEMES=[["AI 半導體",92],["AI 伺服器",86],["散熱與液冷",78],["電力能源",72],["機器人自動化",65]];
-function chartSvg(){const pts=[145,135,143,120,126,105,112,82,90,62,68,45];const points=pts.map((y,i)=>`${12+i*29},${y}`).join(" ");return `<svg class="chart" viewBox="0 0 350 175" preserveAspectRatio="none"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#42d6a0" stop-opacity=".28"/><stop offset="1" stop-color="#42d6a0" stop-opacity="0"/></linearGradient></defs>${[40,80,120,160].map(y=>`<line x1="0" y1="${y}" x2="350" y2="${y}" stroke="#26364d" stroke-dasharray="3 5"/>`).join("")}<polygon points="12,170 ${points} 331,170" fill="url(#fill)"/><polyline points="${points}" fill="none" stroke="#42d6a0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
-function renderStock(market,symbol){const list=market==="tw"?TW:US;const item=list.find(x=>x.s.toUpperCase()===symbol.toUpperCase())||{s:symbol.toUpperCase(),n:"自訂觀察標的",p:"等待行情來源",c:"—",score:0};const node=document.querySelector(`#${market}-stock`);node.innerHTML=`<div class="stock-card"><article class="panel"><div class="stock-main"><div><div class="symbol">${item.s}</div><div class="company">${item.n}</div></div><div><div class="price">${item.p}</div><div class="change">${item.c}</div></div></div><div class="score"><div class="scoreline"><span>AI 綜合評分（展示用）</span><b>${item.score||"—"}/100</b></div><div class="bar"><i style="width:${item.score}%"></i></div></div><div class="health"><div><span>基本面</span><b>${item.score?Math.min(99,item.score-1):"—"}</b><span>財報與估值</span></div><div><span>籌碼面</span><b>${item.score?Math.max(0,item.score-8):"—"}</b><span>法人與成交</span></div><div><span>技術面</span><b>${item.score?Math.min(99,item.score-4):"—"}</b><span>趨勢與動能</span></div></div></article><article class="panel"><div class="panel-title"><div><p class="eyebrow">PRICE ACTION</p><h2>走勢預覽</h2></div><span class="tag amber">示意圖</span></div><div class="chart-wrap">${chartSvg()}</div><div class="chart-label"><span>過去交易日</span><span>最新（非即時）</span></div><p class="company">正式串接後顯示 OHLC K 線、成交量、MA、MACD、RSI、KD。</p></article></div>`}
-function renderRanking(market,period){const list=market==="tw"?TW:US;const labels={day:"極短線",week:"短線",month:"中期"};document.querySelector(`#${market}-ranking`).innerHTML=list.map((x,i)=>`<div class="ranking-row"><span class="rank">${String(i+1).padStart(2,"0")}</span><div class="rank-name"><b>${x.s} · ${x.n}</b><small>${labels[period]}觀察｜示意評分，非實際推薦</small></div><span class="rank-score">${x.score}</span></div>`).join("")}
-function renderThemes(market){document.querySelector(`#${market}-themes`).innerHTML=THEMES.map(([n,v])=>`<div class="theme-row"><div class="theme-top"><b>${n}</b><span>${v} / 100</span></div><div class="bar"><i style="width:${v}%"></i></div></div>`).join("")}
-function initMarket(market){const input=document.querySelector(`#${market}-symbol`);renderStock(market,input.value);renderRanking(market,"day");renderThemes(market);document.querySelector(`#${market}-search`).addEventListener("click",()=>renderStock(market,input.value.trim()||"—"));document.querySelector(`#${market}-period`).addEventListener("change",e=>renderRanking(market,e.target.value));document.querySelectorAll(`#${market} [data-symbol]`).forEach(b=>b.addEventListener("click",()=>{input.value=b.dataset.symbol;renderStock(market,b.dataset.symbol)}));}
-document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.querySelector(`#${b.dataset.tab}`).classList.add("active")}));
-initMarket("tw");initMarket("us");
+const WATCH={tw:[{s:"2330",n:"台積電"},{s:"2449",n:"京元電子"},{s:"2317",n:"鴻海"},{s:"2382",n:"廣達"}],us:[{s:"NVDA",n:"NVIDIA"},{s:"GOOGL",n:"Alphabet"},{s:"AVGO",n:"Broadcom"},{s:"VRT",n:"Vertiv"}]};
+const charts={};
+function el(id){return document.getElementById(id)}
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function stockShell(m,s){
+ const item=WATCH[m].find(x=>x.s===s.toUpperCase())||{s:s.toUpperCase(),n:"自訂觀察標的"};
+ el(m+"-stock").innerHTML='<div class="stock-card"><article class="panel"><div class="stock-main"><div><div class="symbol">'+esc(item.s)+'</div><div class="company">'+esc(item.n)+'</div></div><div><div class="price" id="'+m+'-price">等待行情</div><div class="change" id="'+m+'-change">尚未取得資料</div></div></div><div class="data-meta" id="'+m+'-meta">資料來源：尚未連接｜時間：—</div><div class="health"><div><span>基本面</span><b>待接資料</b><span>財報與估值</span></div><div><span>籌碼面</span><b>待接資料</b><span>法人與成交</span></div><div><span>技術面</span><b>待計算</b><span>依歷史 OHLC 計算</span></div></div><p class="notice">目前不顯示模擬價格或假評分。取得合法行情及財務／籌碼資料後才會產生診斷。</p></article><article class="panel chart-panel"><div class="panel-title"><div><p class="eyebrow">TRADINGVIEW-STYLE CHART</p><h2>OHLC K 線與技術指標</h2></div><span class="tag amber" id="'+m+'-chart-status">等待資料</span></div><div class="chart-tools"><div class="intervals"><button class="interval-btn active" data-interval="1d" data-market="'+m+'">日線</button><button class="interval-btn" data-interval="1w" data-market="'+m+'">週線</button><button class="interval-btn" data-interval="1m" data-market="'+m+'">月線</button></div><div class="indicator-toggles"><label><input type="checkbox" data-indicator="ma20" checked> MA20</label><label><input type="checkbox" data-indicator="ma60" checked> MA60</label><label><input type="checkbox" data-indicator="rsi"> RSI14</label></div></div><div id="'+m+'-candles" class="tv-chart"></div><div id="'+m+'-rsi" class="rsi-chart hidden"></div><div class="chart-legend">TradingView Lightweight Charts · OHLC、成交量、MA20／MA60、RSI14</div></article></div>';
+ loadBars(m,item.s,"1d");
+}
+function average(bars,p){return bars.map((b,i)=>i+1<p?null:{time:b.time,value:bars.slice(i-p+1,i+1).reduce((a,x)=>a+x.close,0)/p}).filter(Boolean)}
+function calcRsi(bars,p){let out=[],g=0,l=0;for(let i=1;i<bars.length;i++){let d=bars[i].close-bars[i-1].close;g+=Math.max(d,0);l+=Math.max(-d,0);if(i>=p){if(i>p){let old=bars[i-p].close-bars[i-p-1].close;g-=Math.max(old,0);l-=Math.max(-old,0)}out.push({time:bars[i].time,value:100-100/(1+(l===0?100:g/l))})}}return out}
+async function loadBars(m,s,interval){
+ el(m+"-chart-status").textContent="連線中";
+ try{
+  let res=await fetch("/api/market/"+m+"/bars?symbol="+encodeURIComponent(s)+"&interval="+interval+"&limit=240");
+  if(!res.ok)throw Error(res.status===404?"後端行情 API 尚未部署":"行情服務暫時無法使用");
+  let data=await res.json();if(!Array.isArray(data.bars)||!data.bars.length)throw Error("資料來源尚未回傳 K 線");
+  let bars=data.bars.map(b=>({time:typeof b.time==="number"?b.time:Math.floor(new Date(b.time).getTime()/1000),open:+b.open,high:+b.high,low:+b.low,close:+b.close,volume:+(b.volume||0)})).filter(b=>Number.isFinite(b.time)&&[b.open,b.high,b.low,b.close].every(Number.isFinite));
+  if(!bars.length)throw Error("K 線資料格式不正確");
+  draw(m,bars);
+  let last=bars[bars.length-1],prev=bars[bars.length-2],currency=data.currency||(m==="tw"?"TWD":"USD");
+  el(m+"-price").textContent=(currency==="TWD"?"NT$":"$")+last.close.toLocaleString("en-US",{maximumFractionDigits:2});
+  el(m+"-change").textContent=prev?((last.close/prev.close-1)*100).toFixed(2)+"%":"—";
+  el(m+"-meta").textContent="來源："+(data.source||"未標示")+"｜更新："+(data.updatedAt||"時間未提供");
+  el(m+"-chart-status").textContent="已載入";
+ }catch(e){
+  el(m+"-chart-status").textContent="尚未連接";
+  el(m+"-candles").innerHTML='<div class="chart-empty"><b>尚未取得真實行情</b><span>'+esc(e.message)+'</span><small>完成三竹 API 授權及 Cloudflare 後端設定後，這裡才會顯示真實 OHLC K 線。</small></div>';
+  el(m+"-price").textContent="等待行情";el(m+"-change").textContent="不顯示模擬數字";
+ }
+}
+function draw(m,bars){
+ let root=el(m+"-candles"),rr=el(m+"-rsi");root.innerHTML="";rr.innerHTML="";
+ if(charts[m]){charts[m].price.remove();charts[m].rsi.remove()}
+ let price=LightweightCharts.createChart(root,{width:root.clientWidth,height:340,layout:{background:{color:"#101a2a"},textColor:"#aebdd0"},grid:{vertLines:{color:"#26364d"},horzLines:{color:"#26364d"}},timeScale:{timeVisible:true,borderColor:"#26364d"}});
+ let candle=price.addSeries(LightweightCharts.CandlestickSeries,{upColor:"#ff647c",downColor:"#36c99a",borderUpColor:"#ff647c",borderDownColor:"#36c99a",wickUpColor:"#ff647c",wickDownColor:"#36c99a"});
+ candle.setData(bars.map(({time,open,high,low,close})=>({time,open,high,low,close})));
+ let vol=price.addSeries(LightweightCharts.HistogramSeries,{priceFormat:{type:"volume"},priceScaleId:"volume"});vol.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});
+ vol.setData(bars.map(b=>({time:b.time,value:b.volume,color:b.close>=b.open?"rgba(255,100,124,.45)":"rgba(54,201,154,.45)"})));
+ let ma20=price.addSeries(LightweightCharts.LineSeries,{color:"#f5c15d",lineWidth:2,priceLineVisible:false,lastValueVisible:false}),ma60=price.addSeries(LightweightCharts.LineSeries,{color:"#65b9ff",lineWidth:2,priceLineVisible:false,lastValueVisible:false});
+ ma20.setData(average(bars,20));ma60.setData(average(bars,60));
+ let rsi=LightweightCharts.createChart(rr,{width:rr.clientWidth,height:135,layout:{background:{color:"#101a2a"},textColor:"#aebdd0"},grid:{vertLines:{color:"#26364d"},horzLines:{color:"#26364d"}}});
+ let rs=rsi.addSeries(LightweightCharts.LineSeries,{color:"#b18cff",lineWidth:2,priceLineVisible:false});rs.setData(calcRsi(bars,14));
+ root.parentElement.querySelectorAll("[data-indicator]").forEach(x=>x.addEventListener("change",()=>{if(x.dataset.indicator==="ma20")ma20.applyOptions({visible:x.checked});if(x.dataset.indicator==="ma60")ma60.applyOptions({visible:x.checked});if(x.dataset.indicator==="rsi")rr.classList.toggle("hidden",!x.checked)}));
+ new ResizeObserver(()=>{price.applyOptions({width:root.clientWidth});rsi.applyOptions({width:rr.clientWidth})}).observe(root);
+ charts[m]={price,rsi};price.timeScale().fitContent();rsi.timeScale().fitContent();
+}
+function init(m){
+ let input=el(m+"-symbol");stockShell(m,input.value.trim());
+ el(m+"-ranking").innerHTML='<div class="empty-state">真實行情、財報及籌碼資料接通並完成品質檢查後，才會產生日／週／中期觀察名單。</div>';
+ el(m+"-themes").innerHTML='<div class="empty-state">待接入真實成交量、產業分類及資金資料；目前不顯示示意強度分數。</div>';
+ el(m+"-search").addEventListener("click",()=>stockShell(m,input.value.trim()||"—"));
+ document.querySelectorAll("#"+m+" [data-symbol]").forEach(b=>b.addEventListener("click",()=>{input.value=b.dataset.symbol;stockShell(m,b.dataset.symbol)}));
+ document.querySelectorAll("#"+m+" [data-interval]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("#"+m+" [data-interval]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadBars(m,input.value.trim(),b.dataset.interval)}));
+}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));b.classList.add("active");el(b.dataset.tab).classList.add("active")}));
+init("tw");init("us");
