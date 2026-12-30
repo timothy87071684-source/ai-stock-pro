@@ -1,6 +1,6 @@
 # AI STOCK PRO 2.0
 
-個人使用的雲端投資研究工具。前端已加入 TradingView Lightweight Charts（Apache 2.0）K 線元件與行情 API adapter。**目前尚未連接三竹行情；畫面不會用模擬價格、假評分冒充即時資料。**
+個人使用的雲端投資研究工具。前端已加入 TradingView Lightweight Charts（Apache 2.0）K 線元件與行情 API adapter。**台股行情透過 Cloudflare Worker 安全代理 Fugle API；API Key 僅存於 Worker Secret。畫面不會用模擬價格、假評分冒充即時資料。**
 
 ## 本階段已完成
 - 保留全球總覽、台股、美股三個分頁。
@@ -46,3 +46,13 @@ time 可使用 YYYY-MM-DD 或 Unix 秒。正式後端需驗證並正規化供應
 - 未完成資料來源前，網站應顯示「尚未連接」，不產生投資評分或選股排名。
 - 美股行情來源尚未選定；TradingView 圖表不等於免費原始行情 API。
 - 基本面、法人籌碼、新聞與資金流向需要各自有可靠資料來源與發布時間，不能從 K 線推算後冒充即時資料。
+
+
+## Fugle 台股行情串接
+- Worker 入口：`worker.js`；設定檔：`wrangler.jsonc`。
+- 必須在 Cloudflare Worker Secret 設定 `FUGLE_API_KEY`。
+- `GET /api/health` 僅回報 Secret 是否存在，不會回傳金鑰。
+- `GET /api/market/tw/quote?symbol=2449`：Fugle 日內即時報價。
+- `GET /api/market/tw/bars?symbol=2449&interval=1d|1w|1m`：歷史日／週／月 K 線。
+- 台股日 K 最後一根會以日內即時報價更新；即時報價前端每 15 秒輪詢一次。這不是逐筆 WebSocket 推播。
+- 免費額度、行情權限與即時資料授權依 Fugle 帳戶方案為準。
