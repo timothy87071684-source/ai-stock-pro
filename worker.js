@@ -116,12 +116,11 @@ export default {
             if (observations.length < 2) throw new Error("BIS NEER 有效觀測值不足");
             const latest = observations[observations.length - 1];
             const previous = observations[observations.length - 2];
-            const fiveBase = observations.length >= 6 ? observations[observations.length - 6] : null;
             const change = latest.value - previous.value;
             return {
               id: item.id, name: item.name, ticker: item.ticker, price: latest.value,
               previousClose: previous.value, change, changePercent: change / previous.value * 100,
-              fiveDayChangePercent: fiveBase ? (latest.value / fiveBase.value - 1) * 100 : null,
+              fiveDayChangePercent: null,
               currency: "Index", exchange: "BIS", marketState: "MONTHLY_CLOSE",
               dataDate: latest.date, marketTimeISO: new Date(latest.date + "-01T00:00:00Z").toISOString(),
               source: "Bank for International Settlements（BIS）月頻廣義 NEER"
