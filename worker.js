@@ -141,7 +141,7 @@ export default {
         return true;
       }).sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0)).slice(0, 20);
       const translateTitle = async title => {
-        if (/[\\u3400-\\u9fff]/.test(title)) return title;
+        if (/[\u3400-\u9fff]/.test(title)) return title;
         try {
           const endpoint = new URL("https://translate.googleapis.com/translate_a/single");
           endpoint.search = new URLSearchParams({ client: "gtx", sl: "auto", tl: "zh-TW", dt: "t", q: title }).toString();
