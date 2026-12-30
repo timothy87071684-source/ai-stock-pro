@@ -27,7 +27,15 @@ export default {
     }
 
     if (url.pathname === "/api/health") {
-      return json({ ok: true, fugleKeyConfigured: Boolean(env.FUGLE_API_KEY) });
+      const hasBinding = Object.prototype.hasOwnProperty.call(env, "FUGLE_API_KEY");
+      const keyValue = env.FUGLE_API_KEY;
+      return json({
+        ok: true,
+        fugleKeyConfigured: typeof keyValue === "string" && keyValue.length > 0,
+        fugleKeyPresent: hasBinding,
+        fugleKeyType: typeof keyValue,
+        fugleKeyNonEmpty: typeof keyValue === "string" && keyValue.length > 0
+      });
     }
 
     if (url.pathname.startsWith("/api/market/tw/")) {
