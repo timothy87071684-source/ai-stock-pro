@@ -67,7 +67,7 @@ export default {
             const change = magnitude === null ? null : magnitude * sign;
             const changePercent = number(row["漲跌百分比"]);
             const rocDate = String(row["日期"] || "");
-            const dataDate = /^\\d{7}$/.test(rocDate) ? (Number(rocDate.slice(0, 3)) + 1911) + "-" + rocDate.slice(3, 5) + "-" + rocDate.slice(5, 7) : null;
+            const dataDate = /^\d{7}$/.test(rocDate) ? (Number(rocDate.slice(0, 3)) + 1911) + "-" + rocDate.slice(3, 5) + "-" + rocDate.slice(5, 7) : null;
             if (price === null || change === null || changePercent === null) throw new Error("證交所加權指數欄位格式異常");
             return { id: item.id, name: item.name, ticker: item.ticker, price, previousClose: price - change, change, changePercent, fiveDayChangePercent: null, currency: "TWD", exchange: "TWSE", marketTime: null, marketState: "DAILY_CLOSE", dataDate, source: "臺灣證券交易所 OpenAPI" };
           }
