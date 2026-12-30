@@ -42,8 +42,8 @@ export default {
     if (url.pathname === "/api/global/markets") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const symbols = [
-        { id: "spx", name: "S&P 500", ticker: "^GSPC" },
-        { id: "nasdaq", name: "NASDAQ 100", ticker: "^NDX" },
+        { id: "txf", name: "台指期全（近月連續）", ticker: "WTX&" },
+        { id: "nqf", name: "那斯達克期全", ticker: "NQ=F" },
         { id: "tw", name: "台灣加權指數", ticker: "^TWII" },
         { id: "sox", name: "費城半導體", ticker: "^SOX" },
         { id: "vix", name: "VIX", ticker: "^VIX" },
