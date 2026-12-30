@@ -88,9 +88,29 @@ export default {
     if (url.pathname === "/api/global/news") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const feeds = [
-        { category: "美股／總經", query: '(Federal Reserve OR Fed OR inflation OR US economy OR Wall Street)' },
-        { category: "AI／半導體", query: '(NVIDIA OR TSMC OR semiconductor OR AI chip OR AI server)' },
-        { category: "台股／產業", query: '(台股 OR 台灣股市 OR 台積電 OR 半導體 OR AI伺服器)' }
+        {
+          category: "美股／總經",
+          sources: [
+            { name: "Yahoo 國際財經", url: "https://tw.stock.yahoo.com/rss?category=intl-markets" },
+            { name: "CNBC 財經", url: "https://www.cnbc.com/id/10000664/device/rss/rss.html" },
+            { name: "CNBC 市場", url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20409666" }
+          ]
+        },
+        {
+          category: "AI／半導體",
+          sources: [
+            { name: "Yahoo NVDA／TSM／AMD", url: "https://feeds.finance.yahoo.com/rss/2.0/headline?s=NVDA,TSM,AMD,AVGO&region=US&lang=en-US" },
+            { name: "Yahoo 台股動態", url: "https://tw.stock.yahoo.com/rss?category=tw-market" },
+            { name: "CNBC 科技", url: "https://www.cnbc.com/id/19854910/device/rss/rss.html" }
+          ]
+        },
+        {
+          category: "台股／產業",
+          sources: [
+            { name: "Yahoo 台股動態", url: "https://tw.stock.yahoo.com/rss?category=tw-market" },
+            { name: "Yahoo 最新新聞", url: "https://tw.stock.yahoo.com/rss?category=news" }
+          ]
+        }
       ];
       const decode = value => value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
         .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
@@ -98,11 +118,11 @@ export default {
         .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
         .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
       const tag = (xml, name) => {
-        const match = xml.match(new RegExp("<(?:[\\w.-]+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?" + name + ">", "i"));
+        const match = xml.match(new RegExp("<(?:[\w.-]+:)?" + name + "(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w.-]+:)?" + name + ">", "i"));
         return match ? decode(match[1]) : "";
       };
-      const parseRss = (xml, category, fallbackSource) => {
-        const blocks = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(match => match[1]);
+      const parseFeed = (xml, category, fallbackSource) => {
+        const blocks = [...xml.matchAll(/<(?:item|entry)\b[^>]*>([\s\S]*?)<\/(?:item|entry)>/gi)].map(match => match[1]);
         return blocks.map(body => {
           const title = tag(body, "title");
           let link = tag(body, "link");
@@ -116,44 +136,32 @@ export default {
         }).filter(item => item.title && /^https?:\/\//i.test(item.link));
       };
       const results = await Promise.all(feeds.map(async feed => {
-        const providers = [
-          { name: "Bing News", url: () => {
-            const u = new URL("https://www.bing.com/news/search");
-            u.searchParams.set("q", feed.query);
-            u.searchParams.set("format", "RSS");
-            u.searchParams.set("setlang", "zh-hant");
-            u.searchParams.set("cc", "TW");
-            return u;
-          }},
-          { name: "Google News", url: () => {
-            const u = new URL("https://news.google.com/rss/search");
-            u.searchParams.set("q", feed.query + " when:7d");
-            u.searchParams.set("hl", "zh-TW");
-            u.searchParams.set("gl", "TW");
-            u.searchParams.set("ceid", "TW:zh-Hant");
-            return u;
-          }}
-        ];
-        const errors = [];
-        for (const provider of providers) {
+        const settled = await Promise.all(feed.sources.map(async source => {
           try {
-            const response = await fetch(provider.url(), {
+            const response = await fetch(source.url, {
               headers: {
-                "accept": "application/rss+xml, application/xml, text/xml",
-                "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+                "accept": "application/rss+xml, application/atom+xml, application/xml, text/xml",
+                "user-agent": "AI-STOCK-PRO/2.0 (+https://github.com/timothy87071684-source/ai-stock-pro)"
               },
               cf: { cacheTtl: 60, cacheEverything: true }
             });
-            if (!response.ok) throw new Error(provider.name + " 回應 " + response.status);
+            if (!response.ok) throw new Error("HTTP " + response.status);
             const xml = await response.text();
-            const items = parseRss(xml, feed.category, provider.name);
-            if (items.length) return { category: feed.category, count: items.length, provider: provider.name, items };
-            errors.push(provider.name + " 未提供可解析新聞");
+            const items = parseFeed(xml, feed.category, source.name);
+            if (!items.length) throw new Error("RSS 無可解析項目");
+            return { source: source.name, items };
           } catch (error) {
-            errors.push(error.message);
+            return { source: source.name, error: error.message, items: [] };
           }
-        }
-        return { category: feed.category, count: 0, error: errors.join("；"), items: [] };
+        }));
+        const items = settled.flatMap(result => result.items);
+        return {
+          category: feed.category,
+          count: items.length,
+          providers: settled.filter(result => result.items.length).map(result => result.source),
+          errors: settled.filter(result => result.error).map(result => result.source + ": " + result.error),
+          items
+        };
       }));
       const seen = new Set();
       const items = results.flatMap(result => result.items).filter(item => {
@@ -161,12 +169,19 @@ export default {
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
-      }).sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()).slice(0, 24);
-      const providers = [...new Set(results.map(result => result.provider).filter(Boolean))];
+      }).sort((a, b) => {
+        const ta = Date.parse(a.publishedAt) || 0;
+        const tb = Date.parse(b.publishedAt) || 0;
+        return tb - ta;
+      }).slice(0, 30);
       return json({
-        ok: true, source: providers.join(" + ") || "RSS 新聞來源",
-        fetchedAt: new Date().toISOString(), items,
-        feeds: results.map(({category,count,error,provider}) => ({category,count,error:error||null,provider:provider||null}))
+        ok: true,
+        source: [...new Set(results.flatMap(result => result.providers))].join(" + ") || "RSS 新聞來源",
+        fetchedAt: new Date().toISOString(),
+        items,
+        feeds: results.map(({category,count,providers,errors}) => ({
+          category, count, providers, errors
+        }))
       });
     }
 
