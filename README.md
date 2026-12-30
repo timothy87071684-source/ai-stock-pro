@@ -1,46 +1,48 @@
-# AI STOCK PRO 2.0 — Zero-cost starter
+# AI STOCK PRO 2.0
 
-這是個人使用的雲端網站前端起始版。現在所有行情、評分、排行榜、題材強度均為示意資料，**不是即時行情，也不是投資建議**。
+個人使用的雲端投資研究工具。前端已加入 TradingView Lightweight Charts（Apache 2.0）K 線元件與行情 API adapter。**目前尚未連接三竹行情；畫面不會用模擬價格、假評分冒充即時資料。**
 
-## 目前包含
-- 全球總覽、台股、美股三個分頁
-- 個股代號搜尋與預設觀察清單（含 2449 京元電子）
-- 基本面／籌碼面／技術面健診版型
-- 日、週、中期 TOP 10 版型
-- 資金題材雷達版型
-- 手機與桌面響應式介面
+## 本階段已完成
+- 保留全球總覽、台股、美股三個分頁。
+- 移除原本示範用股價、綜合分數、TOP 10 與資金題材假數據。
+- 加入日線／週線／月線切換。
+- 加入 OHLC K 線、成交量、MA20、MA60、RSI14 呈現。
+- 前端預期由同網域後端提供行情資料，API key 不會放進前端。
 
-## 零成本雲端部署（Cloudflare Pages）
-1. 解壓縮本專案。
-2. 將資料夾內容推送到自己的 GitHub repository。
-3. 登入 Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git。
-4. 選擇 repository。
-5. Framework preset 選 `None`；Build command 留空；Build output directory 設 `/`（或專案根目錄，依儀表板欄位要求）。
-6. 部署後使用 Cloudflare 提供的 `pages.dev` 網址。
+## 行情 API 契約（後端尚待三竹正式文件）
+前端請求：
+GET /api/market/tw/bars?symbol=2449&interval=1d&limit=240
+GET /api/market/us/bars?symbol=NVDA&interval=1d&limit=240
 
-Cloudflare 免費方案與額度可能變更，部署前請確認官方條款。自訂網域通常另有註冊費。
+成功回應格式範例：
+{
+  "symbol": "2449",
+  "currency": "TWD",
+  "source": "Mitake",
+  "updatedAt": "2026-12-30T09:00:00+08:00",
+  "bars": [
+    {"time": "2026-12-29", "open": 100, "high": 105, "low": 99, "close": 103, "volume": 123456}
+  ]
+}
 
-## 行情 API 接線順序
-### 台股
-- 先註冊 Fugle，確認免費方案的即時行情權限、個人使用授權與限制。
-- API key 不可放進 `app.js` 或任何公開前端檔案。
-- 後續應以 Cloudflare Worker / Pages Functions 作為 server-side proxy，將密鑰放在 Cloudflare Secrets。
-- 只有取得合法授權且確認免費額度可用後，才啟用即時串流。
+time 可使用 YYYY-MM-DD 或 Unix 秒。正式後端需驗證並正規化供應商回傳資料。以上僅為本專案內部資料契約，**不是三竹 API 的真實規格**。
 
-### 美股
-- 先註冊 Alpaca，確認免費 Basic/IEX 行情的可用性與個人使用條款。
-- IEX 即時行情不是全美市場 SIP consolidated feed。
-- API key 只放後端 Secret，不放前端。
+## 三竹 API 接線前置
+目前公開搜尋可找到三竹聯絡方式，但未找到足以確認「個人雲端網站台股即時行情 API」的公開技術文件、免費額度與授權條款。請先向三竹取得：
+1. 行情 API 正式文件（報價、歷史 K 線、成交量、WebSocket／REST）。
+2. 個人使用與雲端網站展示的授權條款。
+3. 免費方案／免費額度、頻率限制、可用商品及即時或延遲定義。
+4. 測試帳號與 API host、認證方式、回傳範例。
+未取得文件前，不臆測 endpoint、欄位或認證方法，也不建立會失敗或違反授權的假串接。
 
-## 建議後續架構
-- 前端：本專案原生 HTML/CSS/JS，部署 Cloudflare Pages。
-- 後端行情代理：Cloudflare Pages Functions / Workers。
-- 串流：後端連接供應商 WebSocket，再以 WebSocket 或 SSE 傳給前端。
-- 儲存：第一階段不保存個資；自選股可先存在瀏覽器本機。若需雲端同步，再評估免費資料庫額度。
-- AI 評分：先以透明、可檢查的規則引擎計算；不要在缺少資料時產生假分數。
+三竹客服：02-2536-7777；service@mitake.com.tw；https://www.mitake.com.tw/
 
-## 上線前注意
-- 本版沒有後端、沒有行情 API、沒有真實新聞來源。
-- 不要將供應商金鑰提交到 GitHub。
-- 免費主機不保證永久免費或 100% uptime。
-- 免費行情可能有標的數、請求頻率、交易所覆蓋與授權限制。
+## TradingView 圖表
+本專案採用 TradingView Lightweight Charts，不是 Advanced Charts。Lightweight Charts 是開源 Apache 2.0 圖表函式庫，不附行情資料；行情需由有授權的資料來源提供。官方說明：https://www.tradingview.com/lightweight-charts/
+
+## 零成本及安全原則
+- API key 僅放 Cloudflare Worker Secrets／環境變數，不得提交到 GitHub。
+- Cloudflare Worker 免費額度與三竹行情授權均需確認；零月費不代表資料供應商必然免費。
+- 未完成資料來源前，網站應顯示「尚未連接」，不產生投資評分或選股排名。
+- 美股行情來源尚未選定；TradingView 圖表不等於免費原始行情 API。
+- 基本面、法人籌碼、新聞與資金流向需要各自有可靠資料來源與發布時間，不能從 K 線推算後冒充即時資料。
