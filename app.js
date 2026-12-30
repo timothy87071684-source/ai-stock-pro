@@ -25,6 +25,7 @@ function resolveSymbol(m,input){
  return exchange+":"+symbol;
 }
 const quoteTimers={};
+let twActiveInterval="1d";
 async function updateTwQuote(symbol){
  const r=await fetch("/api/market/tw/quote?symbol="+encodeURIComponent(symbol),{cache:"no-store"});
  const q=await r.json();
@@ -37,6 +38,7 @@ async function updateTwQuote(symbol){
  const bids=(q.bids||[]).slice(0,5).map(x=>x.price).join(" / ");
  const asks=(q.asks||[]).slice(0,5).map(x=>x.price).join(" / ");
  el("tw-meta").textContent="Fugle 即時報價｜更新："+(q.lastUpdated?new Date(q.lastUpdated).toLocaleTimeString("zh-TW"):"—")+(bids||asks?"｜買 "+(bids||"—")+"｜賣 "+(asks||"—"):"");
+ if(twActiveInterval==="1d"&&charts.tw?.candle&&q.lastPrice!=null&&q.openPrice!=null){const day=String(q.date||new Date().toISOString()).slice(0,10);charts.tw.candle.update({time:day,open:Number(q.openPrice),high:Number(q.highPrice??q.lastPrice),low:Number(q.lowPrice??q.lastPrice),close:Number(q.lastPrice)});}
  return q;
 }
 async function loadBars(m,s,interval){
@@ -50,6 +52,7 @@ async function loadBars(m,s,interval){
   return;
  }
  const symbol=String(s||"").trim().toUpperCase();
+ twActiveInterval=interval;
  root.innerHTML='<div class="chart-loading">正在載入 Fugle 台股行情…</div>';
  el("tw-chart-status").textContent="Fugle 載入中";
  try{
@@ -90,7 +93,7 @@ function draw(m,bars){
  let rs=rsi.addSeries(LightweightCharts.LineSeries,{color:"#b18cff",lineWidth:2,priceLineVisible:false});rs.setData(calcRsi(bars,14));
  root.parentElement.querySelectorAll("[data-indicator]").forEach(x=>x.addEventListener("change",()=>{if(x.dataset.indicator==="ma20")ma20.applyOptions({visible:x.checked});if(x.dataset.indicator==="ma60")ma60.applyOptions({visible:x.checked});if(x.dataset.indicator==="rsi")rr.classList.toggle("hidden",!x.checked)}));
  new ResizeObserver(()=>{price.applyOptions({width:root.clientWidth});rsi.applyOptions({width:rr.clientWidth})}).observe(root);
- charts[m]={price,rsi};price.timeScale().fitContent();rsi.timeScale().fitContent();
+ charts[m]={price,rsi,candle};price.timeScale().fitContent();rsi.timeScale().fitContent();
 }
 function init(m){
  let input=el(m+"-symbol");stockShell(m,input.value.trim());
