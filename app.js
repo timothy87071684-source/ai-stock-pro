@@ -114,28 +114,28 @@ function renderGlobalBrief(data){
  const valid=id=>byId[id]?.changePercent!=null&&Number.isFinite(Number(byId[id].changePercent));
  const pct=id=>Number(byId[id].changePercent);
  const five=id=>byId[id]?.fiveDayChangePercent!=null&&Number.isFinite(Number(byId[id].fiveDayChangePercent))?Number(byId[id].fiveDayChangePercent):null;
- const usIds=["spx","nasdaq"].filter(valid);
+ const usIds=["nqf"].filter(valid);
  const usAvg=usIds.length?usIds.reduce((sum,id)=>sum+pct(id),0)/usIds.length:null;
- const usText=usAvg===null?"美股大型／科技股：資料不足":"美股大型／科技股平均 "+(usAvg>0?"+":"")+usAvg.toFixed(2)+"%（S&P 500、NASDAQ 100；費半獨立觀察）";
- const twText=valid("tw")?"台股："+(pct("tw")>0.15?"偏強":pct("tw")< -0.15?"偏弱":"震盪")+"（"+(pct("tw")>0?"+":"")+pct("tw").toFixed(2)+"%）":"台股：資料不足";
- const soxText=valid("sox")?"費半："+(pct("sox")>0?"+":"")+pct("sox").toFixed(2)+"%":"費半：資料不足";
+ const usText=usAvg===null?"那斯達克期貨：資料不足":"那斯達克期貨："+(usAvg>0?"+":"")+usAvg.toFixed(2)+"%";
+ const twText=valid("tw")?"台股現貨："+(pct("tw")>0.15?"偏強":pct("tw")< -0.15?"偏弱":"震盪")+"（"+(pct("tw")>0?"+":"")+pct("tw").toFixed(2)+"%）":"台股現貨：資料不足";
+ const soxText=valid("txf")?"台指期全："+(pct("txf")>0?"+":"")+pct("txf").toFixed(2)+"%":"台指期全：資料不足";
  const vixLevel=valid("vix")?Number(byId.vix.price):null;
  const risk=vixLevel===null?"VIX：資料不足":vixLevel>=30?"VIX 高於 30，市場壓力偏高":vixLevel>=25?"VIX 高於 25，波動風險升高":pct("vix")>=8?"VIX 單日明顯上升，避險情緒升溫":pct("vix")<=-8?"VIX 明顯回落，避險情緒降溫":"VIX 水準與日變化未顯示明顯警訊";
  const usd=valid("dxy")?(pct("dxy")>=0.5?"美元單日走強，留意風險資產壓力":pct("dxy")<=-0.5?"美元單日走弱，美元壓力稍緩":"美元單日變動不大"):"美元：資料不足";
- const fiveIds=["spx","nasdaq"].filter(id=>five(id)!==null);
+ const fiveIds=["nqf"].filter(id=>five(id)!==null);
  const fiveAvg=fiveIds.length?fiveIds.reduce((sum,id)=>sum+five(id),0)/fiveIds.length:null;
- const fiveText=fiveAvg===null?"美股大型／科技股五日動能：資料不足":"美股大型／科技股五日平均 "+(fiveAvg>0?"+":"")+fiveAvg.toFixed(2)+"%（S&P 500、NASDAQ 100；費半獨立觀察）";
+ const fiveText=fiveAvg===null?"那斯達克期貨五日動能：資料不足":"那斯達克期貨五日變化 "+(fiveAvg>0?"+":"")+fiveAvg.toFixed(2)+"%";
  const alerts=[];
- if(valid("spx")&&pct("spx")<=-1.5)alerts.push("標普 500 單日跌幅達 1.5% 以上");
- if(valid("nasdaq")&&pct("nasdaq")<=-2)alerts.push("NASDAQ 100 單日跌幅達 2% 以上");
- if(valid("sox")&&pct("sox")<=-3)alerts.push("費城半導體單日跌幅達 3% 以上");
+ if(valid("txf")&&pct("txf")<=-1.5)alerts.push("台指期全單日跌幅達 1.5% 以上");
+ if(valid("nqf")&&pct("nqf")<=-2)alerts.push("那斯達克期全單日跌幅達 2% 以上");
+ 
  if(valid("tw")&&pct("tw")<=-2)alerts.push("台灣加權指數單日跌幅達 2% 以上");
  if(valid("vix")&&vixLevel>=25)alerts.push("VIX 已達 25，波動風險升高");
  if(valid("vix")&&pct("vix")>=10)alerts.push("VIX 單日上升 10% 以上");
  if(valid("dxy")&&pct("dxy")>=0.5)alerts.push("美元指數單日上升 0.5% 以上");
  let stance="中性觀望",stanceClass="neutral",stanceWhy="不同市場交易時間不一致，應分開觀察；目前訊號未形成明確共識。";
- if(usAvg!==null&&usAvg>=0.5&&(vixLevel===null||vixLevel<25)){stance="美股風險偏好改善";stanceClass="positive";stanceWhy="美股主要指數平均上漲，且 VIX 未達高波動門檻；台股另以最近官方收盤資料觀察。";}
- else if((usAvg!==null&&usAvg<=-1)||(vixLevel!==null&&vixLevel>=25)){stance="美股風險偏好轉弱";stanceClass="caution";stanceWhy="美股指數走弱或 VIX 偏高；台股另以最近官方收盤資料觀察。";}
+ if(usAvg!==null&&usAvg>=0.5&&(vixLevel===null||vixLevel<25)){stance="那斯達克期貨偏強";stanceClass="positive";stanceWhy="那斯達克期貨上漲，且 VIX 未達高波動門檻；台指期另行觀察。";}
+ else if((usAvg!==null&&usAvg<=-1)||(vixLevel!==null&&vixLevel>=25)){stance="那斯達克期貨／風險情緒偏弱";stanceClass="caution";stanceWhy="那斯達克期貨走弱或 VIX 偏高；台指期另行觀察。";}
  const host=el("global-market-brief");if(!host)return;
  host.innerHTML='<div class="brief-top"><b>全球市場方向與風險判讀</b><span>分市場判讀，避免混用不同交易日；非投資建議</span></div><div class="market-stance '+stanceClass+'"><div><small>美股風險偏好</small><strong>'+stance+'</strong></div><p>'+stanceWhy+'</p></div><div class="brief-grid">'+[usText,twText,soxText].map(line=>'<div class="brief-item">'+esc(line)+'</div>').join("")+'</div><div class="brief-risk"><b>美股五日動能：</b>'+esc(fiveText)+'<br><b>波動風險：</b>'+esc(risk)+'<br><b>美元環境：</b>'+esc(usd)+'</div><div class="market-alerts"><b>市場警示</b>'+(alerts.length?'<ul>'+alerts.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':'<p>目前未觸發預設的劇烈波動警示。</p>')+'</div>';
 }
@@ -161,7 +161,7 @@ async function loadGlobalQuotes(){
  }catch(error){
   console.error("Global market data error:",error);
   if(status)status.textContent="全球行情暫時無法取得，請稍後重新整理頁面";
-  ["spx","nasdaq","tw","sox","vix","dxy"].forEach(id=>{const host=el("global-quote-"+id);if(host)host.innerHTML='<span class="quote-unavailable">報價暫不可用</span>'});
+  ["txf","nqf","tw","sox","vix","dxy"].forEach(id=>{const host=el("global-quote-"+id);if(host)host.innerHTML='<span class="quote-unavailable">報價暫不可用</span>'});
  }
 }
 let globalNewsTimer=null;
