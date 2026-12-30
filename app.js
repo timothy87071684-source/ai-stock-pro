@@ -24,7 +24,8 @@ async function loadBars(m,s,interval){
  const frame=document.createElement("iframe");
  frame.className="tradingview-frame";
  frame.title="TradingView "+tvSymbol+" K線圖";
- frame.src="./chart.html?symbol="+encodeURIComponent(tvSymbol)+"&interval="+encodeURIComponent(period);
+ const chartPage=period==="W"?"chart-week.html":period==="M"?"chart-month.html":"chart.html";
+ frame.src="./"+chartPage+"?tvwidgetsymbol="+encodeURIComponent(tvSymbol);
  frame.loading="eager";
  frame.referrerPolicy="strict-origin-when-cross-origin";
  frame.allowFullscreen=true;
