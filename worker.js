@@ -85,6 +85,53 @@ export default {
       return json({ ok: true, source: "Yahoo Finance", fetchedAt: new Date().toISOString(), delayed: true, data: results });
     }
 
+    if (url.pathname === "/api/global/news") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const feeds = [
+        { category: "美股／總經", query: "(Federal Reserve OR Fed OR inflation OR US economy OR Wall Street) when:7d" },
+        { category: "AI／半導體", query: "(NVIDIA OR TSMC OR semiconductor OR AI chip OR AI server) when:7d" },
+        { category: "台股／產業", query: "(台股 OR 台灣股市 OR 台積電 OR 半導體 OR AI伺服器) when:7d" }
+      ];
+      const decode = value => value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+        .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").trim();
+      const tag = (xml, name) => {
+        const match = xml.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + name + ">", "i"));
+        return match ? decode(match[1]) : "";
+      };
+      const results = await Promise.all(feeds.map(async feed => {
+        try {
+          const url = new URL("https://news.google.com/rss/search");
+          url.searchParams.set("q", feed.query);
+          url.searchParams.set("hl", "zh-TW");
+          url.searchParams.set("gl", "TW");
+          url.searchParams.set("ceid", "TW:zh-Hant");
+          const response = await fetch(url, { headers: { "accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 300, cacheEverything: true } });
+          if (!response.ok) throw new Error("新聞來源回應 " + response.status);
+          const xml = await response.text();
+          const items = [...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].map(match => {
+            const body = match[1];
+            const title = tag(body, "title");
+            const link = tag(body, "link");
+            const publishedAt = tag(body, "pubDate");
+            const source = tag(body, "source") || "Google News";
+            return { title, link, publishedAt, source, category: feed.category };
+          }).filter(item => item.title && /^https?:\\/\\//i.test(item.link));
+          return { category: feed.category, items };
+        } catch (error) {
+          return { category: feed.category, error: error.message, items: [] };
+        }
+      }));
+      const seen = new Set();
+      const items = results.flatMap(result => result.items).filter(item => {
+        const key = item.title.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()).slice(0, 24);
+      return json({ ok: true, source: "Google News RSS", fetchedAt: new Date().toISOString(), items, feeds: results.map(({category,error}) => ({category,error:error||null})) });
+    }
+
     if (url.pathname.startsWith("/api/market/tw/")) {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       if (!env.FUGLE_API_KEY) return json({ error: "FUGLE_API_KEY 尚未設定在 Worker Secret" }, 503);
