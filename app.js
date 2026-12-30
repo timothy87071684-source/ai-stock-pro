@@ -9,25 +9,30 @@ function stockShell(m,s){
 }
 function average(bars,p){return bars.map((b,i)=>i+1<p?null:{time:b.time,value:bars.slice(i-p+1,i+1).reduce((a,x)=>a+x.close,0)/p}).filter(Boolean)}
 function calcRsi(bars,p){let out=[],g=0,l=0;for(let i=1;i<bars.length;i++){let d=bars[i].close-bars[i-1].close;g+=Math.max(d,0);l+=Math.max(-d,0);if(i>=p){if(i>p){let old=bars[i-p].close-bars[i-p-1].close;g-=Math.max(old,0);l-=Math.max(-old,0)}out.push({time:bars[i].time,value:100-100/(1+(l===0?100:g/l))})}}return out}
+function tvSymbol(m,s){
+ const symbol=String(s||"").toUpperCase().trim();
+ return m==="tw"?"TWSE:"+symbol:"NASDAQ:"+symbol;
+}
 async function loadBars(m,s,interval){
- el(m+"-chart-status").textContent="連線中";
- try{
-  let res=await fetch("/api/market/"+m+"/bars?symbol="+encodeURIComponent(s)+"&interval="+interval+"&limit=240");
-  if(!res.ok)throw Error(res.status===404?"後端行情 API 尚未部署":"行情服務暫時無法使用");
-  let data=await res.json();if(!Array.isArray(data.bars)||!data.bars.length)throw Error("資料來源尚未回傳 K 線");
-  let bars=data.bars.map(b=>({time:typeof b.time==="number"?b.time:Math.floor(new Date(b.time).getTime()/1000),open:+b.open,high:+b.high,low:+b.low,close:+b.close,volume:+(b.volume||0)})).filter(b=>Number.isFinite(b.time)&&[b.open,b.high,b.low,b.close].every(Number.isFinite));
-  if(!bars.length)throw Error("K 線資料格式不正確");
-  draw(m,bars);
-  let last=bars[bars.length-1],prev=bars[bars.length-2],currency=data.currency||(m==="tw"?"TWD":"USD");
-  el(m+"-price").textContent=(currency==="TWD"?"NT$":"$")+last.close.toLocaleString("en-US",{maximumFractionDigits:2});
-  el(m+"-change").textContent=prev?((last.close/prev.close-1)*100).toFixed(2)+"%":"—";
-  el(m+"-meta").textContent="來源："+(data.source||"未標示")+"｜更新："+(data.updatedAt||"時間未提供");
-  el(m+"-chart-status").textContent="已載入";
- }catch(e){
-  el(m+"-chart-status").textContent="尚未連接";
-  el(m+"-candles").innerHTML='<div class="chart-empty"><b>尚未取得真實行情</b><span>'+esc(e.message)+'</span><small>完成三竹 API 授權及 Cloudflare 後端設定後，這裡才會顯示真實 OHLC K 線。</small></div>';
-  el(m+"-price").textContent="等待行情";el(m+"-change").textContent="不顯示模擬數字";
- }
+ const root=el(m+"-candles"),rsi=el(m+"-rsi");
+ el(m+"-chart-status").textContent="TradingView 圖表";
+ root.innerHTML="";
+ rsi.classList.add("hidden");
+ const widget=document.createElement("tv-advanced-chart");
+ widget.setAttribute("symbol",tvSymbol(m,s));
+ widget.setAttribute("interval",interval==="1w"?"1W":interval==="1m"?"1M":"1D");
+ widget.setAttribute("theme","dark");
+ widget.setAttribute("locale","zh_TW");
+ widget.setAttribute("autosize","");
+ widget.setAttribute("allow_symbol_change","true");
+ widget.setAttribute("hide_side_toolbar","false");
+ widget.setAttribute("withdateranges","true");
+ widget.setAttribute("studies","[\"MASimple@tv-basicstudies\",\"RSI@tv-basicstudies\"]");
+ root.appendChild(widget);
+ el(m+"-chart-status").textContent="TradingView";
+ el(m+"-price").textContent="請看圖表報價";
+ el(m+"-change").textContent="行情延遲狀態依交易所授權";
+ el(m+"-meta").textContent="資料來源：TradingView 嵌入圖表｜股票行情可能延遲，非保證即時";
 }
 function draw(m,bars){
  let root=el(m+"-candles"),rr=el(m+"-rsi");root.innerHTML="";rr.innerHTML="";
