@@ -52,6 +52,25 @@ export default {
       const results = await Promise.all(symbols.map(async item => {
         try {
           if (item.id === "tw") {
+            const number = value => { const parsed = Number(String(value ?? "").replace(/,/g, "").trim()); return Number.isFinite(parsed) ? parsed : null; };
+            // 優先使用證交所 MIS 加權指數盤中報價；無盤中成交時退回官方日收盤資料。
+            const realtimeUrl = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_t00.tw&json=1&delay=0";
+            const realtimeResponse = await fetch(realtimeUrl, {
+              headers: { "accept": "application/json", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0", "referer": "https://mis.twse.com.tw/" },
+              cf: { cacheTtl: 15, cacheEverything: true }
+            });
+            if (realtimeResponse.ok) {
+              const realtime = await realtimeResponse.json();
+              const quote = realtime?.msgArray?.[0];
+              const livePrice = number(quote?.z) ?? number(quote?.pz);
+              const previous = number(quote?.y);
+              if (quote && livePrice !== null && previous !== null && previous > 0) {
+                const change = livePrice - previous;
+                const rawDate = String(quote.d || "");
+                const dataDate = /^\\d{8}$/.test(rawDate) ? rawDate.slice(0,4)+"-"+rawDate.slice(4,6)+"-"+rawDate.slice(6,8) : null;
+                return { id:item.id, name:item.name, ticker:item.ticker, price:livePrice, previousClose:previous, change, changePercent:change/previous*100, fiveDayChangePercent:null, currency:"TWD", exchange:"TWSE", marketTime:quote.t||null, marketTimeISO:quote.tlong?new Date(Number(quote.tlong)).toISOString():null, marketState:"REGULAR", dataDate, source:"證交所 MIS 盤中行情" };
+              }
+            }
             const upstream = await fetch("https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX", {
               headers: { "accept": "application/json", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
               cf: { cacheTtl: 300, cacheEverything: true }
@@ -60,16 +79,15 @@ export default {
             const rows = await upstream.json();
             const row = Array.isArray(rows) ? rows.find(value => value["指數"] === "發行量加權股價指數") : null;
             if (!row) throw new Error("證交所尚未提供最新加權指數資料");
-            const number = value => { const parsed = Number(String(value ?? "").replace(/,/g, "").trim()); return Number.isFinite(parsed) ? parsed : null; };
             const price = number(row["收盤指數"]);
             const magnitude = number(row["漲跌點數"]);
             const sign = row["漲跌"] === "-" ? -1 : row["漲跌"] === "+" ? 1 : 0;
             const change = magnitude === null ? null : magnitude * sign;
             const changePercent = number(row["漲跌百分比"]);
             const rocDate = String(row["日期"] || "");
-            const dataDate = /^\d{7}$/.test(rocDate) ? (Number(rocDate.slice(0, 3)) + 1911) + "-" + rocDate.slice(3, 5) + "-" + rocDate.slice(5, 7) : null;
+            const dataDate = /^\\d{7}$/.test(rocDate) ? (Number(rocDate.slice(0, 3)) + 1911) + "-" + rocDate.slice(3, 5) + "-" + rocDate.slice(5, 7) : null;
             if (price === null || change === null || changePercent === null) throw new Error("證交所加權指數欄位格式異常");
-            return { id: item.id, name: item.name, ticker: item.ticker, price, previousClose: price - change, change, changePercent, fiveDayChangePercent: null, currency: "TWD", exchange: "TWSE", marketTime: null, marketState: "DAILY_CLOSE", dataDate, source: "臺灣證券交易所 OpenAPI" };
+            return { id:item.id, name:item.name, ticker:item.ticker, price, previousClose:price-change, change, changePercent, fiveDayChangePercent:null, currency:"TWD", exchange:"TWSE", marketTime:null, marketState:"DAILY_CLOSE", dataDate, source:"臺灣證券交易所 OpenAPI" };
           }
           const endpoint = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(item.ticker));
           // 取足夠日線，避免把 chartPreviousClose（區間基準）誤當前一交易日收盤。
@@ -87,15 +105,7 @@ export default {
           if (!Number.isFinite(price)) throw new Error("目前沒有有效報價");
           const timestamps = result.timestamp || [];
           const rawCloses = result.indicators?.quote?.[0]?.close || [];
-          // 單日漲跌只採 Yahoo 回傳的 previousClose 欄位；不以日線陣列位置猜測前一交易日。
-          // 若 Yahoo 未提供可信的前收，直接回報資料不足，避免把週漲跌誤標成單日漲跌。
-          const previous = Number(meta.previousClose);
-          if (!Number.isFinite(previous) || previous <= 0) {
-            throw new Error("Yahoo Finance 未提供有效的前一交易日收盤價，暫不顯示漲跌");
-          }
-          const change = price - previous;
-          const changePercent = change / previous * 100;
-          // 五日動能依時間戳排序，排除晚於最近正常交易時間的資料點，再取六個有效收盤價。
+          // Yahoo 指數常缺 meta.previousClose，改以日線序列最後兩筆有效收盤價計算單日變化。
           const marketTime = Number(meta.regularMarketTime);
           const datedCloses = timestamps.map((time, index) => ({
             time: Number(time),
@@ -106,6 +116,10 @@ export default {
             point.close > 0 &&
             (!Number.isFinite(marketTime) || point.time <= marketTime)
           ).sort((a, b) => a.time - b.time);
+          if (datedCloses.length < 2) throw new Error("Yahoo Finance 日線資料不足，無法確認前一交易日收盤");
+          const previous = datedCloses[datedCloses.length - 2].close;
+          const change = price - previous;
+          const changePercent = change / previous * 100;
           const fiveDayBase = datedCloses.length >= 6 ? datedCloses[datedCloses.length - 6].close : null;
           const fiveDayChangePercent = fiveDayBase ? (price / fiveDayBase - 1) * 100 : null;
           return {
