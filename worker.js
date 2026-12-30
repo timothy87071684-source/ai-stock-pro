@@ -61,7 +61,7 @@ export default {
             });
             if (!upstream.ok) throw new Error("BIS NEER 資料回應 " + upstream.status);
             const csv = (await upstream.text()).trim();
-            const lines = csv.split(/\\r?\\n/);
+            const lines = csv.split(/\r?\n/);
             if (lines.length < 2) throw new Error("BIS 尚未提供台幣 NEER 最新資料");
             const headers = lines[0].split(",").map(value => value.replace(/^"|"$/g, ""));
             const timeIndex = headers.indexOf("TIME_PERIOD");
