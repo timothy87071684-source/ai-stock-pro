@@ -22,19 +22,17 @@
 
     <main>
       <section id="global" class="page active">
-        <div class="section-head"><div><p class="eyebrow">GLOBAL MARKET</p><h1>全球市場總覽</h1></div><span class="tag amber">尚未連接即時資料</span></div>
-        <div class="metrics">
-          <article class="panel metric"><span>S&P 500</span><strong>等待資料串接</strong><small>行情來源尚未設定</small></article>
-          <article class="panel metric"><span>NASDAQ</span><strong>等待資料串接</strong><small>行情來源尚未設定</small></article>
-          <article class="panel metric"><span>台灣加權</span><strong>等待資料串接</strong><small>行情來源尚未設定</small></article>
-          <article class="panel metric"><span>費城半導體</span><strong>等待資料串接</strong><small>行情來源尚未設定</small></article>
+        <div class="section-head"><div><p class="eyebrow">GLOBAL MARKET</p><h1>全球市場總覽</h1></div><span class="tag blue">TradingView 市場圖表</span></div>
+        <div class="global-intro panel"><b>全球市場即時觀察</b><p>查看美股大盤、台股、半導體與市場風險指標。圖表由 TradingView 提供，實際報價時間與延遲狀態依交易所及資料授權為準。</p></div>
+        <div class="global-market-grid">
+          <article class="panel global-market-card"><div class="global-card-head"><b>S&P 500</b><small>美國大型股</small></div><div id="global-spx" class="global-market-chart"></div></article>
+          <article class="panel global-market-card"><div class="global-card-head"><b>NASDAQ 100</b><small>美國科技股</small></div><div id="global-nasdaq" class="global-market-chart"></div></article>
+          <article class="panel global-market-card"><div class="global-card-head"><b>台灣加權指數</b><small>台灣股市</small></div><div id="global-tw" class="global-market-chart"></div></article>
+          <article class="panel global-market-card"><div class="global-card-head"><b>費城半導體</b><small>半導體景氣</small></div><div id="global-sox" class="global-market-chart"></div></article>
+          <article class="panel global-market-card"><div class="global-card-head"><b>VIX 波動率</b><small>市場風險情緒</small></div><div id="global-vix" class="global-market-chart"></div></article>
+          <article class="panel global-market-card"><div class="global-card-head"><b>美元指數</b><small>美元強弱</small></div><div id="global-dxy" class="global-market-chart"></div></article>
         </div>
-        <div class="section-head compact"><div><p class="eyebrow">MARKET INTELLIGENCE</p><h2>全球重要觀察</h2></div></div>
-        <div class="news-grid">
-          <article class="panel news"><span class="tag blue">AI 產業</span><h3>AI 算力與半導體資本支出</h3><p>追蹤晶片、伺服器、先進封裝與雲端業者投資變化。</p><small>示範分類，非即時新聞</small></article>
-          <article class="panel news"><span class="tag amber">總體經濟</span><h3>美國利率與通膨政策</h3><p>觀察利率預期、美元及美債殖利率對風險資產的影響。</p><small>示範分類，非即時新聞</small></article>
-          <article class="panel news"><span class="tag green">資金輪動</span><h3>科技股與產業資金輪動</h3><p>比較大型科技股、半導體及其他產業的相對強弱。</p><small>示範分類，非即時新聞</small></article>
-        </div>
+        <div class="global-disclaimer">資料說明：此頁使用 TradingView 嵌入圖表，不自行編造指數數值；若個別交易所未授權即時資料，圖表可能顯示延遲報價或無資料。</div>
       </section>
 
       <section id="tw" class="page">
