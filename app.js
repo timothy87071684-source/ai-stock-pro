@@ -177,8 +177,10 @@ function renderGlobalNews(items){
  host.innerHTML=items.map(item=>{
   const date=item.publishedAt?new Date(item.publishedAt):null;
   const validDate=date&&!Number.isNaN(date.getTime());
-  const time=validDate?date.toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"時間未提供";
-  return '<article class="live-news-item flash-news-item"><div class="live-news-meta"><span class="flash-badge">重大快訊</span><span class="news-category">'+esc(item.category||"全球重大事件")+'</span><span>'+esc(item.source||"新聞來源")+' · '+esc(time)+'</span></div><a href="'+esc(item.link)+'" target="_blank" rel="noopener noreferrer">'+esc(item.title)+'</a></article>';
+  const time=validDate?date.toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}):"時間未提供";
+  const tone=item.sentiment==="偏多"?"bullish":item.sentiment==="偏空"?"bearish":"neutral";
+  const original=item.originalTitle&&item.originalTitle!==item.title?'<details class="news-original"><summary>查看英文原文</summary><p>'+esc(item.originalTitle)+'</p></details>':"";
+  return '<article class="live-news-item flash-news-item"><div class="live-news-meta"><span class="flash-badge">重大快訊</span><span class="news-category">'+esc(item.category||"全球重大事件")+'</span><time>'+esc(time)+'</time></div><a class="news-title-zh" href="'+esc(item.link)+'" target="_blank" rel="noopener noreferrer">'+esc(item.title)+'</a><div class="news-verdict '+tone+'"><b>'+esc(item.sentiment||"中性／待觀察")+'</b><span>'+esc(item.sentimentReason||"自動關鍵字初判")+'</span></div>'+original+'<div class="news-source">來源：'+esc(item.source||"CNBC")+'</div></article>';
  }).join("");
 }
 async function loadGlobalNews(){
