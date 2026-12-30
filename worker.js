@@ -106,11 +106,10 @@ export default {
           url.searchParams.set("hl", "zh-TW");
           url.searchParams.set("gl", "TW");
           url.searchParams.set("ceid", "TW:zh-Hant");
-          const response = await fetch(url, { headers: { "accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 300, cacheEverything: true } });
+          const response = await fetch(url, { headers: { "accept": "application/rss+xml, application/xml, text/xml" }, cf: { cacheTtl: 30, cacheEverything: true } });
           if (!response.ok) throw new Error("新聞來源回應 " + response.status);
           const xml = await response.text();
           const items = xml.split("<item>").slice(1).map(chunk => chunk.split("</item>")[0]).map(body => {
-            const body = match[1];
             const title = tag(body, "title");
             const link = tag(body, "link");
             const publishedAt = tag(body, "pubDate");
