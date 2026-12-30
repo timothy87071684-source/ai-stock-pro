@@ -70,7 +70,7 @@ export default {
             const observations = lines.slice(1).map(line => {
               const values = line.split(",").map(value => value.replace(/^"|"$/g, ""));
               return { date: values[timeIndex], value: Number(values[valueIndex]) };
-            }).filter(point => /^\\d{4}-\\d{2}-\\d{2}$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
+            }).filter(point => /^\d{4}-\d{2}-\d{2}$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
               .sort((a,b) => a.date.localeCompare(b.date));
             if (observations.length < 2) throw new Error("BIS NEER 有效觀測值不足");
             const latest = observations[observations.length - 1];
