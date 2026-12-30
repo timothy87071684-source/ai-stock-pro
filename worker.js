@@ -51,6 +51,47 @@ export default {
       ];
       const results = await Promise.all(symbols.map(async item => {
         try {
+          if (item.id === "txf") {
+            // WTX& 是 Yahoo 台灣期貨頁的台指期近一代碼，不支援通用 Yahoo chart API；改讀台灣期貨報價頁的伺服器輸出欄位。
+            const pageUrl = "https://tw.stock.yahoo.com/future/WTX%26";
+            const page = await fetch(pageUrl, {
+              headers: { "accept": "text/html,application/xhtml+xml", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" },
+              cf: { cacheTtl: 15, cacheEverything: true }
+            });
+            if (!page.ok) throw new Error("Yahoo 台灣期貨頁回應 " + page.status);
+            const html = await page.text();
+            const readField = field => {
+              const tags = html.match(/<fin-streamer\\b[^>]*>/gi) || [];
+              for (const tag of tags) {
+                const fieldMatch = tag.match(/\\bdata-field=["']([^"']+)["']/i);
+                if (fieldMatch && fieldMatch[1] === field) {
+                  const valueMatch = tag.match(/\\bvalue=["']([^"']+)["']/i);
+                  if (valueMatch) {
+                    const value = Number(valueMatch[1].replace(/,/g, ""));
+                    if (Number.isFinite(value)) return value;
+                  }
+                }
+              }
+              return null;
+            };
+            const price = readField("regularMarketPrice");
+            const previous = readField("regularMarketPreviousClose");
+            const changeField = readField("regularMarketChange");
+            const percentField = readField("regularMarketChangePercent");
+            if (price === null || previous === null || previous <= 0) {
+              throw new Error("Yahoo 台灣期貨頁未提供可驗證的成交價／昨收欄位，避免顯示錯誤報價");
+            }
+            const change = changeField === null ? price - previous : changeField;
+            const changePercent = percentField === null ? change / previous * 100 : percentField;
+            const time = readField("regularMarketTime");
+            return {
+              id: item.id, name: item.name, ticker: item.ticker, price,
+              previousClose: previous, change, changePercent, fiveDayChangePercent: null,
+              currency: "TWD", exchange: "TAIFEX", marketState: "UNKNOWN",
+              marketTime: time, marketTimeISO: time ? new Date(time * 1000).toISOString() : null,
+              source: "Yahoo 台灣期貨報價頁（台指期近一）"
+            };
+          }
           if (item.id === "twdneer") {
             // BIS 日頻名目有效匯率：Daily / Nominal / Broad / Chinese Taipei。
             const endpoint = "https://stats.bis.org/api/v1/data/WS_EER/D.N.B.TW/all?startPeriod=" +
