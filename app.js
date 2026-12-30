@@ -142,7 +142,8 @@ async function loadGlobalQuotes(){
    const positive=Number(item.change)>=0;
    const change=item.change==null?"—":(positive?"+":"")+formatGlobalNumber(item.change);
    const pct=item.changePercent==null?"—":(positive?"+":"")+Number(item.changePercent).toFixed(2)+"%";
-   host.innerHTML='<strong>'+formatGlobalNumber(item.price)+'</strong><span class="'+(positive?"quote-up":"quote-down")+'">'+change+' ('+pct+')</span>';
+   const fiveDay=item.fiveDayChangePercent==null?"5日 —":"5日 "+(item.fiveDayChangePercent>=0?"+":"")+Number(item.fiveDayChangePercent).toFixed(2)+"%";
+   host.innerHTML='<strong>'+formatGlobalNumber(item.price)+'</strong><span class="'+(positive?"quote-up":"quote-down")+'">'+change+' ('+pct+')<small class="quote-five-day">'+fiveDay+'</small></span>';
   });
   if(status)status.textContent="資料來源 Yahoo Finance · "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW")+" · 報價可能延遲";
  }catch(error){
