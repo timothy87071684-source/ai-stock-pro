@@ -111,7 +111,7 @@ function formatGlobalNumber(value){
 }
 function renderGlobalBrief(data){
  const byId=Object.fromEntries(data.map(item=>[item.id,item]));
- const valid=id=>Number.isFinite(Number(byId[id]?.changePercent));
+ const valid=id=>byId[id]?.changePercent!=null&&Number.isFinite(Number(byId[id].changePercent));
  const pct=id=>Number(byId[id]?.changePercent);
  const groups=[["美股大盤",["spx","nasdaq"]],["半導體",["sox"]],["台股",["tw"]]];
  const lines=groups.map(([label,ids])=>{
@@ -148,24 +148,11 @@ async function loadGlobalQuotes(){
   if(status)status.textContent="資料來源 Yahoo Finance · "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW")+" · 報價可能延遲";
  }catch(error){
   console.error("Global market data error:",error);
-  if(status)status.textContent="全球行情暫時無法取得；下方 TradingView 圖表仍可使用";
+  if(status)status.textContent="全球行情暫時無法取得，請稍後重新整理頁面";
   ["spx","nasdaq","tw","sox","vix","dxy"].forEach(id=>{const host=el("global-quote-"+id);if(host)host.innerHTML='<span class="quote-unavailable">報價暫不可用</span>'});
  }
 }
 function initGlobal(){
- const items=[
-  {id:"global-spx",name:"S&P 500",symbol:"SP:SPX"},
-  {id:"global-nasdaq",name:"NASDAQ 100",symbol:"NASDAQ:NDX"},
-  {id:"global-tw",name:"台灣加權指數",symbol:"TWSE:TAIEX"},
-  {id:"global-sox",name:"費城半導體",symbol:"NASDAQ:SOX"},
-  {id:"global-vix",name:"VIX 波動率",symbol:"CBOE:VIX"},
-  {id:"global-dxy",name:"美元指數",symbol:"TVC:DXY"}
- ];
- items.forEach(item=>{
-  const host=el(item.id);if(!host)return;
-  const p=new URLSearchParams({symbol:item.symbol,interval:"D",theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"1",hide_side_toolbar:"1",allow_symbol_change:"0",save_image:"0",details:"0",hotlist:"0",calendar:"0",withdateranges:"0"});
-  const frame=document.createElement("iframe");frame.className="global-market-frame";frame.title=item.name+" TradingView 圖表";frame.src="https://www.tradingview.com/widgetembed/?"+p.toString();frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";host.appendChild(frame);
- });
  loadGlobalQuotes();
 }
 
