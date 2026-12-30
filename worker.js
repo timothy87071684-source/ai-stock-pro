@@ -111,18 +111,18 @@ export default {
           const response = await fetch(feedUrl, { headers: { "accept": "application/rss+xml, application/xml, text/xml", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" }, cf: { cacheTtl: 30, cacheEverything: true } });
           if (!response.ok) throw new Error("新聞來源回應 " + response.status);
           const xml = await response.text();
-          const blocks = [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map(match => match[1]);
+          const blocks = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(match => match[1]);
           const items = blocks.map(body => {
             const title = tag(body, "title");
             let link = tag(body, "link");
             if (!link) {
-              const linkMatch = body.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*\\/?\\s*>/i);
+              const linkMatch = body.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?\s*>/i);
               if (linkMatch) link = decode(linkMatch[1]);
             }
             const publishedAt = tag(body, "pubDate") || tag(body, "published") || tag(body, "updated");
             const source = tag(body, "source") || "Google News";
             return { title, link, publishedAt, source, category: feed.category };
-          }).filter(item => item.title && /^https?:\\/\\//i.test(item.link));
+          }).filter(item => item.title && /^https?:\/\//i.test(item.link));
           return { category: feed.category, count: items.length, items };
         } catch (error) {
           return { category: feed.category, count: 0, error: error.message, items: [] };
