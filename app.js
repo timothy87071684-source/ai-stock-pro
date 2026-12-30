@@ -19,21 +19,18 @@ function resolveSymbol(m,input){
 }
 async function loadBars(m,s,interval){
  const root=el(m+"-candles"),tvSymbol=resolveSymbol(m,s);
- const period=interval==="1w"?"W":interval==="1m"?"M":"D";
+ const period=interval==="1w"?"1W":interval==="1m"?"1M":"1D";
+ const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
  root.innerHTML="";
  const frame=document.createElement("iframe");
- frame.className="tradingview-frame";
- frame.title="TradingView "+tvSymbol+" K線圖";
- const chartPage=period==="W"?"chart-week.html":period==="M"?"chart-month.html":"chart.html";
- frame.src="./"+chartPage+"?tvwidgetsymbol="+encodeURIComponent(tvSymbol);
- frame.loading="eager";
- frame.referrerPolicy="strict-origin-when-cross-origin";
- frame.allowFullscreen=true;
+ frame.className="tradingview-frame";frame.title="TradingView "+tvSymbol+" K線圖";
+ frame.src="https://www.tradingview.com/widgetembed/?"+params.toString();
+ frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allowFullscreen=true;
  root.appendChild(frame);
- el(m+"-chart-status").textContent="載入 TradingView 圖表";
+ el(m+"-chart-status").textContent="TradingView";
  el(m+"-price").textContent="以圖表報價為準";
  el(m+"-change").textContent="資料可能延遲，依交易所授權";
- el(m+"-meta").textContent="圖表代號："+tvSymbol+"｜TradingView 官方嵌入元件，非保證即時";
+ el(m+"-meta").textContent="圖表代號："+tvSymbol+"｜TradingView 嵌入圖表，非保證即時";
 }
 function draw(m,bars){
  let root=el(m+"-candles"),rr=el(m+"-rsi");root.innerHTML="";rr.innerHTML="";
