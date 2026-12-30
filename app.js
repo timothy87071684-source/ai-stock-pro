@@ -145,6 +145,7 @@ function initGlobal(){
   const p=new URLSearchParams({symbol:item.symbol,interval:"D",theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"1",hide_side_toolbar:"1",allow_symbol_change:"0",save_image:"0",details:"0",hotlist:"0",calendar:"0",withdateranges:"0"});
   const frame=document.createElement("iframe");frame.className="global-market-frame";frame.title=item.name+" TradingView 圖表";frame.src="https://www.tradingview.com/widgetembed/?"+p.toString();frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";host.appendChild(frame);
  });
+ loadGlobalQuotes();
 }
 
 initGlobal();init("tw");init("us");
