@@ -88,45 +88,72 @@ export default {
     if (url.pathname === "/api/global/news") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const feeds = [
-        { category: "美股／總經", query: "(Federal Reserve OR Fed OR inflation OR US economy OR Wall Street) when:7d" },
-        { category: "AI／半導體", query: "(NVIDIA OR TSMC OR semiconductor OR AI chip OR AI server) when:7d" },
-        { category: "台股／產業", query: "(台股 OR 台灣股市 OR 台積電 OR 半導體 OR AI伺服器) when:7d" }
+        { category: "美股／總經", query: '(Federal Reserve OR Fed OR inflation OR US economy OR Wall Street)' },
+        { category: "AI／半導體", query: '(NVIDIA OR TSMC OR semiconductor OR AI chip OR AI server)' },
+        { category: "台股／產業", query: '(台股 OR 台灣股市 OR 台積電 OR 半導體 OR AI伺服器)' }
       ];
-      const decode = value => value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+      const decode = value => value.replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1")
         .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-        .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-        .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
+        .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+        .replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
       const tag = (xml, name) => {
         const match = xml.match(new RegExp("<(?:[\\w.-]+:)?" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?" + name + ">", "i"));
         return match ? decode(match[1]) : "";
       };
+      const parseRss = (xml, category, fallbackSource) => {
+        const blocks = [...xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi)].map(match => match[1]);
+        return blocks.map(body => {
+          const title = tag(body, "title");
+          let link = tag(body, "link");
+          if (!link) {
+            const linkMatch = body.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*\\/?\\s*>/i);
+            if (linkMatch) link = decode(linkMatch[1]);
+          }
+          const publishedAt = tag(body, "pubDate") || tag(body, "published") || tag(body, "updated");
+          const source = tag(body, "source") || fallbackSource;
+          return { title, link, publishedAt, source, category };
+        }).filter(item => item.title && /^https?:\\/\\//i.test(item.link));
+      };
       const results = await Promise.all(feeds.map(async feed => {
-        try {
-          const feedUrl = new URL("https://news.google.com/rss/search");
-          feedUrl.searchParams.set("q", feed.query);
-          feedUrl.searchParams.set("hl", "zh-TW");
-          feedUrl.searchParams.set("gl", "TW");
-          feedUrl.searchParams.set("ceid", "TW:zh-Hant");
-          const response = await fetch(feedUrl, { headers: { "accept": "application/rss+xml, application/xml, text/xml", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" }, cf: { cacheTtl: 30, cacheEverything: true } });
-          if (!response.ok) throw new Error("新聞來源回應 " + response.status);
-          const xml = await response.text();
-          const blocks = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(match => match[1]);
-          const items = blocks.map(body => {
-            const title = tag(body, "title");
-            let link = tag(body, "link");
-            if (!link) {
-              const linkMatch = body.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?\s*>/i);
-              if (linkMatch) link = decode(linkMatch[1]);
-            }
-            const publishedAt = tag(body, "pubDate") || tag(body, "published") || tag(body, "updated");
-            const source = tag(body, "source") || "Google News";
-            return { title, link, publishedAt, source, category: feed.category };
-          }).filter(item => item.title && /^https?:\/\//i.test(item.link));
-          return { category: feed.category, count: items.length, items };
-        } catch (error) {
-          return { category: feed.category, count: 0, error: error.message, items: [] };
+        const providers = [
+          { name: "Bing News", url: () => {
+            const u = new URL("https://www.bing.com/news/search");
+            u.searchParams.set("q", feed.query);
+            u.searchParams.set("format", "RSS");
+            u.searchParams.set("setlang", "zh-hant");
+            u.searchParams.set("cc", "TW");
+            return u;
+          }},
+          { name: "Google News", url: () => {
+            const u = new URL("https://news.google.com/rss/search");
+            u.searchParams.set("q", feed.query + " when:7d");
+            u.searchParams.set("hl", "zh-TW");
+            u.searchParams.set("gl", "TW");
+            u.searchParams.set("ceid", "TW:zh-Hant");
+            return u;
+          }}
+        ];
+        const errors = [];
+        for (const provider of providers) {
+          try {
+            const response = await fetch(provider.url(), {
+              headers: {
+                "accept": "application/rss+xml, application/xml, text/xml",
+                "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+              },
+              cf: { cacheTtl: 60, cacheEverything: true }
+            });
+            if (!response.ok) throw new Error(provider.name + " 回應 " + response.status);
+            const xml = await response.text();
+            const items = parseRss(xml, feed.category, provider.name);
+            if (items.length) return { category: feed.category, count: items.length, provider: provider.name, items };
+            errors.push(provider.name + " 未提供可解析新聞");
+          } catch (error) {
+            errors.push(error.message);
+          }
         }
+        return { category: feed.category, count: 0, error: errors.join("；"), items: [] };
       }));
       const seen = new Set();
       const items = results.flatMap(result => result.items).filter(item => {
@@ -135,7 +162,12 @@ export default {
         seen.add(key);
         return true;
       }).sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()).slice(0, 24);
-      return json({ ok: true, source: "Google News RSS", fetchedAt: new Date().toISOString(), items, feeds: results.map(({category,count,error}) => ({category,count,error:error||null})) });
+      const providers = [...new Set(results.map(result => result.provider).filter(Boolean))];
+      return json({
+        ok: true, source: providers.join(" + ") || "RSS 新聞來源",
+        fetchedAt: new Date().toISOString(), items,
+        feeds: results.map(({category,count,error,provider}) => ({category,count,error:error||null,provider:provider||null}))
+      });
     }
 
     if (url.pathname.startsWith("/api/market/tw/")) {
