@@ -24,48 +24,57 @@ function resolveSymbol(m,input){
  const exchange=({VRT:"NYSE",TSM:"NYSE",NVDA:"NASDAQ",GOOGL:"NASDAQ",AVGO:"NASDAQ",MRVL:"NASDAQ"})[symbol]||"NASDAQ";
  return exchange+":"+symbol;
 }
+const quoteTimers={};
+async function updateTwQuote(symbol){
+ const r=await fetch("/api/market/tw/quote?symbol="+encodeURIComponent(symbol),{cache:"no-store"});
+ const q=await r.json();
+ if(!r.ok)throw new Error(q.error||"Fugle 報價讀取失敗");
+ const price=q.lastPrice??q.closePrice;
+ el("tw-price").textContent=price==null?"尚無成交價":Number(price).toLocaleString("zh-TW",{maximumFractionDigits:2});
+ const change=q.change??(q.previousClose!=null&&price!=null?price-q.previousClose:null);
+ const pct=q.changePercent;
+ el("tw-change").textContent=change==null?"報價已取得":(change>0?"+":"")+Number(change).toFixed(2)+(pct==null?"":" ("+Number(pct).toFixed(2)+"%)");
+ const bids=(q.bids||[]).slice(0,5).map(x=>x.price).join(" / ");
+ const asks=(q.asks||[]).slice(0,5).map(x=>x.price).join(" / ");
+ el("tw-meta").textContent="Fugle 即時報價｜更新："+(q.lastUpdated?new Date(q.lastUpdated).toLocaleTimeString("zh-TW"):"—")+(bids||asks?"｜買 "+(bids||"—")+"｜賣 "+(asks||"—"):"");
+ return q;
+}
 async function loadBars(m,s,interval){
- const root=el(m+"-candles"),tvSymbol=resolveSymbol(m,s);
- const period=interval==="1w"?"1W":interval==="1m"?"1M":"1D";
- root.innerHTML="";
- if(m==="tw"){
-  root.innerHTML='<div class="chart-loading">正在載入 TradingView 台股圖表…</div>';
-  try{
-   await import("https://widgets.tradingview-widget.com/w/en/tv-advanced-chart.js");
-   if(!customElements.get("tv-advanced-chart"))throw new Error("TradingView 元件尚未註冊");
-   const chart=document.createElement("tv-advanced-chart");
-   chart.setAttribute("symbol",tvSymbol);
-   chart.setAttribute("interval",period);
-   chart.setAttribute("theme","dark");
-   chart.setAttribute("locale","zh_TW");
-   chart.setAttribute("timezone","Asia/Taipei");
-   chart.style.display="block";
-   chart.style.width="100%";
-   chart.style.height="100%";
-   chart.style.minHeight="560px";
-   root.replaceChildren(chart);
-  }catch(error){
-   console.error("Taiwan TradingView chart load failed:",error);
-   const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
-   const frame=document.createElement("iframe");
-   frame.className="tradingview-frame";frame.title="TradingView "+tvSymbol+" K線圖";
-   frame.src="https://www.tradingview.com/widgetembed/?"+params.toString();
-   frame.loading="eager";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allowFullscreen=true;
-   root.replaceChildren(frame);
-   el(m+"-chart-status").textContent="TradingView（備援嵌入）";
-  }
- }else{
+ const root=el(m+"-candles");
+ if(m!=="tw"){
+  const tvSymbol=resolveSymbol(m,s),period=interval==="1w"?"1W":interval==="1m"?"1M":"1D";
   const params=new URLSearchParams({symbol:tvSymbol,interval:period,theme:"dark",style:"1",locale:"zh_TW",toolbarbg:"101a2a",hide_top_toolbar:"0",hide_side_toolbar:"0",allow_symbol_change:"1",save_image:"0",details:"1",hotlist:"0",calendar:"0",withdateranges:"1"});
-  const frame=document.createElement("iframe");
-  frame.className="tradingview-frame";frame.title="TradingView "+tvSymbol+" K線圖";
-  frame.src="https://www.tradingview.com/widgetembed/?"+params.toString();
-  frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allowFullscreen=true;
-  root.appendChild(frame);
+  root.innerHTML="";
+  const frame=document.createElement("iframe");frame.className="tradingview-frame";frame.title="TradingView "+tvSymbol+" K線圖";frame.src="https://www.tradingview.com/widgetembed/?"+params.toString();frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";frame.allowFullscreen=true;root.appendChild(frame);
+  el(m+"-chart-status").textContent="TradingView";el(m+"-price").textContent="以圖表報價為準";el(m+"-change").textContent="資料可能延遲，依交易所授權";el(m+"-meta").textContent="圖表代號："+tvSymbol+"｜TradingView 嵌入圖表，非保證即時";
+  return;
  }
- el(m+"-chart-status").textContent="TradingView";
- el(m+"-price").textContent="以圖表報價為準";
- el(m+"-change").textContent="資料可能延遲，依交易所授權";
- el(m+"-meta").textContent="圖表代號："+tvSymbol+"｜TradingView 嵌入圖表，非保證即時";
+ const symbol=String(s||"").trim().toUpperCase();
+ root.innerHTML='<div class="chart-loading">正在載入 Fugle 台股行情…</div>';
+ el("tw-chart-status").textContent="Fugle 載入中";
+ try{
+  const response=await fetch("/api/market/tw/bars?symbol="+encodeURIComponent(symbol)+"&interval="+encodeURIComponent(interval),{cache:"no-store"});
+  const payload=await response.json();
+  if(!response.ok)throw new Error(payload.error||"歷史 K 線讀取失敗");
+  const bars=(payload.data||[]).map(b=>({time:b.date.slice(0,10),open:Number(b.open),high:Number(b.high),low:Number(b.low),close:Number(b.close),volume:Number(b.volume||0)})).filter(b=>Number.isFinite(b.close));
+  if(!bars.length)throw new Error("目前沒有可顯示的 K 線資料");
+  draw("tw",bars);
+  el("tw-chart-status").textContent="Fugle "+({ "1d":"日線","1w":"週線","1m":"月線"}[interval]||"行情");
+  const q=await updateTwQuote(symbol);
+  const today=q.date?String(q.date).slice(0,10):new Date().toISOString().slice(0,10);
+  if(interval==="1d"&&q.lastPrice!=null){
+   const last=bars[bars.length-1];
+   if(last.time===today){last.close=Number(q.lastPrice);last.high=Math.max(last.high,Number(q.highPrice??q.lastPrice));last.low=Math.min(last.low,Number(q.lowPrice??q.lastPrice));}
+   else if(q.openPrice!=null){bars.push({time:today,open:Number(q.openPrice),high:Number(q.highPrice??q.lastPrice),low:Number(q.lowPrice??q.lastPrice),close:Number(q.lastPrice),volume:Number(q.total?.tradeVolume||0)});}
+   draw("tw",bars);
+  }
+  if(quoteTimers.tw)clearInterval(quoteTimers.tw);
+  quoteTimers.tw=setInterval(()=>updateTwQuote(symbol).catch(err=>{el("tw-chart-status").textContent="報價更新失敗";console.error(err)}),15000);
+ }catch(error){
+  console.error("Fugle Taiwan market data error:",error);
+  root.innerHTML='<div class="chart-loading">台股行情載入失敗：'+esc(error.message)+'。請確認 Cloudflare 已部署 Worker，且 FUGLE_API_KEY Secret 已設定。</div>';
+  el("tw-chart-status").textContent="行情載入失敗";
+ }
 }
 function draw(m,bars){
  let root=el(m+"-candles"),rr=el(m+"-rsi");root.innerHTML="";rr.innerHTML="";
