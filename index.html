@@ -33,34 +33,10 @@
         </div>
         <section id="global-market-brief" class="panel global-market-brief"><div class="empty-state">市場摘要載入中…</div></section>
         <section class="panel global-event-panel">
-          <div class="event-heading"><div><p class="eyebrow">MACRO & POLICY WATCH</p><h2>重大事件觀察</h2></div><span class="event-date">資料整理：2026/12/30</span></div>
-          <div class="event-grid">
-            <article class="event-card">
-              <div class="event-top"><span class="event-type policy">政策／半導體</span><span class="event-date">預計 2027/01/02 生效</span></div>
-              <h3>美國晶片出口管制新規</h3>
-              <p><b>事件：</b>美國晶片出口管制法案預計生效，強化先進 AI 晶片及運算資源的出口限制與轉運查核。</p>
-              <p><b>影響路徑：</b>可能增加供應鏈客戶查證、合規與行政成本；台灣 AI 供應鏈仍須觀察訂單是否受影響。</p>
-              <p><b>追蹤重點：</b>台積電、AI 伺服器及半導體業者的法說說明、客戶組成與出貨變化。</p>
-              <a href="https://www.cna.com.tw/news/afe/202612290033.aspx" target="_blank" rel="noopener noreferrer">閱讀中央社報導 ↗</a>
-            </article>
-            <article class="event-card">
-              <div class="event-top"><span class="event-type rates">利率／貨幣政策</span><span class="event-date">2026/12/30 公布</span></div>
-              <h3>聯準會 12 月會議紀錄</h3>
-              <p><b>事件：</b>聯準會行事曆列出 12 月 30 日公布 FOMC 會議紀錄。</p>
-              <p><b>影響路徑：</b>官員對通膨、利率及經濟風險的討論，可能影響美債殖利率、美元與科技股估值。</p>
-              <p><b>追蹤重點：</b>政策措辭是否偏鷹、長期利率反應，以及 NASDAQ 100、VIX 與美元指數是否同步變動。</p>
-              <a href="https://www.federalreserve.gov/" target="_blank" rel="noopener noreferrer">聯準會官方行事曆 ↗</a>
-            </article>
-            <article class="event-card">
-              <div class="event-top"><span class="event-type inflation">通膨／總經</span><span class="event-date">最新資料：2026/11</span></div>
-              <h3>美國 CPI 年增率 3.7%</h3>
-              <p><b>事件：</b>美國 11 月 CPI 月減 0.1%，年增 3.7%；核心 CPI 年增 2.9%。</p>
-              <p><b>影響路徑：</b>通膨降溫速度會影響利率預期；若物價壓力持續，可能使高估值成長股承受折現率壓力。</p>
-              <p><b>追蹤重點：</b>後續 CPI、核心服務價格與美債殖利率，不以單月數據直接判定趨勢反轉。</p>
-              <a href="https://www.bls.gov/cpi/news.htm" target="_blank" rel="noopener noreferrer">美國勞工統計局 CPI ↗</a>
-            </article>
-          </div>
-          <div class="event-footnote">本區為截至 2026/12/30 的人工整理觀察，不是自動新聞串流；事件影響屬情境分析，並非股價預測。後續資料更新時應重新核對事件狀態。</div>
+          <div class="event-heading"><div><p class="eyebrow">LIVE MARKET NEWS</p><h2>全球市場新聞串流</h2></div><div class="news-controls"><span id="global-news-updated" class="event-date">新聞載入中…</span><button id="global-news-refresh" class="news-refresh" type="button">重新整理</button></div></div>
+          <div class="news-filter" aria-label="新聞分類"><span>涵蓋：美股／總經、AI／半導體、台股／產業</span><span>每 15 分鐘自動更新</span></div>
+          <div id="global-news-feed" class="live-news-feed"><div class="empty-state">正在取得最新市場新聞…</div></div>
+          <div class="event-footnote">新聞由 Google News RSS 彙整，點選標題可閱讀原始報導。不同媒體觀點可能不同；發布時間及內容以原始來源為準。本區不構成投資建議。</div>
         </section>
         <div id="global-data-status" class="global-data-status">行情資料載入中…</div><div class="global-disclaimer">資料說明：行情來源 Yahoo Finance，可能延遲；市場摘要依指數價格變化推估，不代表法人實際買賣或資金流向。</div>
       </section>
@@ -96,6 +72,6 @@
     <footer>AI STOCK PRO 2.0 · 個人投資研究工具 · 目前為展示模式，非投資建議</footer>
   </div>
   <script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="./app.js?v=20261230-global-events-v4"></script>
+  <script src="./app.js?v=20261230-live-news-v5"></script>
 </body>
 </html>
