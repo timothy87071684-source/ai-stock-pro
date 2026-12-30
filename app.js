@@ -199,6 +199,11 @@ async function loadGlobalNews(){
 }
 function initGlobal(){
  loadGlobalQuotes();
+ loadGlobalNews();
+ const refresh=el("global-news-refresh");
+ if(refresh)refresh.addEventListener("click",loadGlobalNews);
+ if(globalNewsTimer)clearInterval(globalNewsTimer);
+ globalNewsTimer=setInterval(loadGlobalNews,15*60*1000);
 }
 
 initGlobal();init("tw");init("us");
