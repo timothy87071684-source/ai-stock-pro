@@ -61,11 +61,11 @@ export default {
             if (!page.ok) throw new Error("Yahoo 台灣期貨頁回應 " + page.status);
             const html = await page.text();
             const readField = field => {
-              const tags = html.match(/<fin-streamer\\b[^>]*>/gi) || [];
+              const tags = html.match(/<fin-streamer\b[^>]*>/gi) || [];
               for (const tag of tags) {
-                const fieldMatch = tag.match(/\\bdata-field=["']([^"']+)["']/i);
+                const fieldMatch = tag.match(/\bdata-field=["']([^"']+)["']/i);
                 if (fieldMatch && fieldMatch[1] === field) {
-                  const valueMatch = tag.match(/\\bvalue=["']([^"']+)["']/i);
+                  const valueMatch = tag.match(/\bvalue=["']([^"']+)["']/i);
                   if (valueMatch) {
                     const value = Number(valueMatch[1].replace(/,/g, ""));
                     if (Number.isFinite(value)) return value;
@@ -111,7 +111,7 @@ export default {
             const observations = lines.slice(1).map(line => {
               const values = line.split(",").map(value => value.replace(/^"|"$/g, ""));
               return { date: values[timeIndex], value: Number(values[valueIndex]) };
-            }).filter(point => /^\d{4}-\d{2}-\d{2}$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
+            }).filter(point => /^\d{4}-\d{2}$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
               .sort((a,b) => a.date.localeCompare(b.date));
             if (observations.length < 2) throw new Error("BIS NEER 有效觀測值不足");
             const latest = observations[observations.length - 1];
@@ -122,9 +122,9 @@ export default {
               id: item.id, name: item.name, ticker: item.ticker, price: latest.value,
               previousClose: previous.value, change, changePercent: change / previous.value * 100,
               fiveDayChangePercent: fiveBase ? (latest.value / fiveBase.value - 1) * 100 : null,
-              currency: "Index", exchange: "BIS", marketState: "DAILY_CLOSE",
-              dataDate: latest.date, marketTimeISO: new Date(latest.date + "T00:00:00Z").toISOString(),
-              source: "Bank for International Settlements（BIS）日頻廣義 NEER"
+              currency: "Index", exchange: "BIS", marketState: "MONTHLY_CLOSE",
+              dataDate: latest.date, marketTimeISO: new Date(latest.date + "-01T00:00:00Z").toISOString(),
+              source: "Bank for International Settlements（BIS）月頻廣義 NEER"
             };
           }
           if (item.id === "tw") {
