@@ -52,44 +52,41 @@ export default {
       const results = await Promise.all(symbols.map(async item => {
         try {
           if (item.id === "txf") {
-            // WTX& 是 Yahoo 台灣期貨頁的台指期近一代碼，不支援通用 Yahoo chart API；改讀台灣期貨報價頁的伺服器輸出欄位。
-            const pageUrl = "https://tw.stock.yahoo.com/future/WTX%26";
-            const page = await fetch(pageUrl, {
+            // Yahoo 台灣期貨總覽表直接輸出 WTX& 欄位；解析表格，不依賴一般 fin-streamer 元件。
+            const page = await fetch("https://tw.finance.yahoo.com/future/", {
               headers: { "accept": "text/html,application/xhtml+xml", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" },
               cf: { cacheTtl: 15, cacheEverything: true }
             });
-            if (!page.ok) throw new Error("Yahoo 台灣期貨頁回應 " + page.status);
+            if (!page.ok) throw new Error("Yahoo 期貨總覽回應 " + page.status);
             const html = await page.text();
-            const readField = field => {
-              const tags = html.match(/<fin-streamer\b[^>]*>/gi) || [];
-              for (const tag of tags) {
-                const fieldMatch = tag.match(/\bdata-field=["']([^"']+)["']/i);
-                if (fieldMatch && fieldMatch[1] === field) {
-                  const valueMatch = tag.match(/\bvalue=["']([^"']+)["']/i);
-                  if (valueMatch) {
-                    const value = Number(valueMatch[1].replace(/,/g, ""));
-                    if (Number.isFinite(value)) return value;
-                  }
-                }
-              }
-              return null;
+            const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
+            const row = rows.find(value => /WTX(?:&amp;|&)/i.test(value));
+            if (!row) throw new Error("Yahoo 期貨總覽未找到 WTX& 台指期近一資料列");
+            const cells = [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(match =>
+              match[1].replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&")
+                .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n,16)))
+                .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, " ").trim()
+            );
+            const symbolIndex = cells.findIndex(value => value === "WTX&");
+            const numeric = value => {
+              const cleaned = String(value || "").replace(/,/g, "").replace(/%/g, "").trim();
+              if (!cleaned || cleaned === "-" || cleaned === "—") return null;
+              const n = Number(cleaned);
+              return Number.isFinite(n) ? n : null;
             };
-            const price = readField("regularMarketPrice");
-            const previous = readField("regularMarketPreviousClose");
-            const changeField = readField("regularMarketChange");
-            const percentField = readField("regularMarketChangePercent");
-            if (price === null || previous === null || previous <= 0) {
-              throw new Error("Yahoo 台灣期貨頁未提供可驗證的成交價／昨收欄位，避免顯示錯誤報價");
+            // 欄位順序：商品、代碼、買價、賣價、成交價、漲跌、漲跌幅……
+            const price = numeric(cells[symbolIndex + 3]);
+            const change = numeric(cells[symbolIndex + 4]);
+            const changePercent = numeric(cells[symbolIndex + 5]);
+            if (symbolIndex < 0 || price === null || change === null || changePercent === null || price <= 0) {
+              throw new Error("Yahoo WTX& 資料列欄位不完整");
             }
-            const change = changeField === null ? price - previous : changeField;
-            const changePercent = percentField === null ? change / previous * 100 : percentField;
-            const time = readField("regularMarketTime");
+            const previous = price - change;
             return {
               id: item.id, name: item.name, ticker: item.ticker, price,
               previousClose: previous, change, changePercent, fiveDayChangePercent: null,
               currency: "TWD", exchange: "TAIFEX", marketState: "UNKNOWN",
-              marketTime: time, marketTimeISO: time ? new Date(time * 1000).toISOString() : null,
-              source: "Yahoo 台灣期貨報價頁（台指期近一）"
+              source: "Yahoo 台灣期貨總覽（台指期近一）"
             };
           }
           if (item.id === "twdneer") {
@@ -102,13 +99,14 @@ export default {
             });
             if (!upstream.ok) throw new Error("BIS NEER 資料回應 " + upstream.status);
             const csv = (await upstream.text()).trim();
-            const lines = csv.split(/\r?\n/);
-            if (lines.length < 2) throw new Error("BIS 尚未提供台幣 NEER 最新資料");
-            const headers = lines[0].split(",").map(value => value.replace(/^"|"$/g, ""));
+            const lines = csv.split(/\r?\n/).filter(line => line.trim());
+            const headerLineIndex = lines.findIndex(line => line.includes("TIME_PERIOD") && line.includes("OBS_VALUE"));
+            if (headerLineIndex < 0 || lines.length <= headerLineIndex + 1) throw new Error("BIS 回傳格式未包含 TIME_PERIOD／OBS_VALUE 欄位");
+            const headers = lines[headerLineIndex].split(",").map(value => value.replace(/^"|"$/g, ""));
             const timeIndex = headers.indexOf("TIME_PERIOD");
             const valueIndex = headers.indexOf("OBS_VALUE");
             if (timeIndex < 0 || valueIndex < 0) throw new Error("BIS NEER CSV 欄位格式異常");
-            const observations = lines.slice(1).map(line => {
+            const observations = lines.slice(headerLineIndex + 1).map(line => {
               const values = line.split(",").map(value => value.replace(/^"|"$/g, ""));
               return { date: values[timeIndex], value: Number(values[valueIndex]) };
             }).filter(point => /^\d{4}-\d{2}$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
