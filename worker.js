@@ -52,41 +52,39 @@ export default {
       const results = await Promise.all(symbols.map(async item => {
         try {
           if (item.id === "txf") {
-            // Yahoo 台灣期貨總覽表直接輸出 WTX& 欄位；解析表格，不依賴一般 fin-streamer 元件。
-            const page = await fetch("https://tw.finance.yahoo.com/future/", {
+            // Yahoo 期貨總覽不是標準 <tr> 表格；以伺服器渲染後的文字內容擷取 WTX& 報價。
+            const page = await fetch("https://tw.stock.yahoo.com/future/futures.html?fumr=futurefull", {
               headers: { "accept": "text/html,application/xhtml+xml", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" },
               cf: { cacheTtl: 15, cacheEverything: true }
             });
             if (!page.ok) throw new Error("Yahoo 期貨總覽回應 " + page.status);
             const html = await page.text();
-            const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
-            const row = rows.find(value => /WTX(?:&amp;|&)/i.test(value));
-            if (!row) throw new Error("Yahoo 期貨總覽未找到 WTX& 台指期近一資料列");
-            const cells = [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(match =>
-              match[1].replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&")
-                .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n,16)))
-                .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, " ").trim()
-            );
-            const symbolIndex = cells.findIndex(value => value === "WTX&");
-            const numeric = value => {
-              const cleaned = String(value || "").replace(/,/g, "").replace(/%/g, "").trim();
-              if (!cleaned || cleaned === "-" || cleaned === "—") return null;
-              const n = Number(cleaned);
-              return Number.isFinite(n) ? n : null;
-            };
-            // 欄位順序：商品、代碼、買價、賣價、成交價、漲跌、漲跌幅……
-            const price = numeric(cells[symbolIndex + 3]);
-            const change = numeric(cells[symbolIndex + 4]);
-            const changePercent = numeric(cells[symbolIndex + 5]);
-            if (symbolIndex < 0 || price === null || change === null || changePercent === null || price <= 0) {
-              throw new Error("Yahoo WTX& 資料列欄位不完整");
+            const textContent = html
+              .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+              .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+              .replace(/<[^>]*>/g, " ")
+              .replace(/&nbsp;|&#160;/g, " ")
+              .replace(/&amp;/g, "&")
+              .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+              .replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+              .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+              .replace(/\\s+/g, " ");
+            // 總覽頁會將代碼、成交價、漲跌、漲跌幅分別放在不同 DOM 節點，
+            // 移除標籤後可用相鄰文字穩定擷取，不依賴不存在的 <tr>。
+            const matches = [...textContent.matchAll(/WTX&\\s*([\\d,]+(?:\\.\\d+)?)\\s+([+-]?[\\d,]+(?:\\.\\d+)?)\\s+([+-]?[\\d,.]+)\\s*%/g)];
+            if (!matches.length) throw new Error("Yahoo 期貨總覽頁面未包含可解析的 WTX& 成交價／漲跌／漲跌幅");
+            const match = matches[matches.length - 1];
+            const price = Number(match[1].replace(/,/g, ""));
+            const change = Number(match[2].replace(/,/g, ""));
+            const changePercent = Number(match[3].replace(/,/g, ""));
+            if (![price, change, changePercent].every(Number.isFinite) || price <= 0) {
+              throw new Error("Yahoo WTX& 報價數值格式異常");
             }
-            const previous = price - change;
             return {
               id: item.id, name: item.name, ticker: item.ticker, price,
-              previousClose: previous, change, changePercent, fiveDayChangePercent: null,
+              previousClose: price - change, change, changePercent, fiveDayChangePercent: null,
               currency: "TWD", exchange: "TAIFEX", marketState: "UNKNOWN",
-              source: "Yahoo 台灣期貨總覽（台指期近一）"
+              source: "Yahoo 股市期貨總覽（台指期近一）"
             };
           }
           if (item.id === "twdneer") {
