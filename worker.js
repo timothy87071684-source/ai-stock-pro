@@ -85,16 +85,29 @@ export default {
           const meta = result.meta;
           const price = Number(meta.regularMarketPrice);
           if (!Number.isFinite(price)) throw new Error("目前沒有有效報價");
+          const timestamps = result.timestamp || [];
           const rawCloses = result.indicators?.quote?.[0]?.close || [];
-          const closes = rawCloses.filter(value => value !== null && value !== undefined && Number.isFinite(Number(value))).map(Number);
-          // 日線最後一根是最近交易日；以前一根日線收盤作為單日漲跌基準。
-          // 不使用 meta.chartPreviousClose，因為它可能是整段圖表區間的基準價。
-          const previous = closes.length >= 2 ? closes[closes.length - 2] : Number(meta.previousClose);
-          const change = Number.isFinite(previous) ? price - previous : null;
-          const changePercent = Number.isFinite(previous) && previous !== 0 ? change / previous * 100 : null;
-          // 近五個交易日：以目前價格相對五個交易日前的收盤價計算。
-          const fiveDayBase = closes.length >= 6 ? closes[closes.length - 6] : null;
-          const fiveDayChangePercent = fiveDayBase && fiveDayBase !== 0 ? (price / fiveDayBase - 1) * 100 : null;
+          // 單日漲跌只採 Yahoo 回傳的 previousClose 欄位；不以日線陣列位置猜測前一交易日。
+          // 若 Yahoo 未提供可信的前收，直接回報資料不足，避免把週漲跌誤標成單日漲跌。
+          const previous = Number(meta.previousClose);
+          if (!Number.isFinite(previous) || previous <= 0) {
+            throw new Error("Yahoo Finance 未提供有效的前一交易日收盤價，暫不顯示漲跌");
+          }
+          const change = price - previous;
+          const changePercent = change / previous * 100;
+          // 五日動能依時間戳排序，排除晚於最近正常交易時間的資料點，再取六個有效收盤價。
+          const marketTime = Number(meta.regularMarketTime);
+          const datedCloses = timestamps.map((time, index) => ({
+            time: Number(time),
+            close: rawCloses[index] == null ? null : Number(rawCloses[index])
+          })).filter(point =>
+            Number.isFinite(point.time) &&
+            Number.isFinite(point.close) &&
+            point.close > 0 &&
+            (!Number.isFinite(marketTime) || point.time <= marketTime)
+          ).sort((a, b) => a.time - b.time);
+          const fiveDayBase = datedCloses.length >= 6 ? datedCloses[datedCloses.length - 6].close : null;
+          const fiveDayChangePercent = fiveDayBase ? (price / fiveDayBase - 1) * 100 : null;
           return {
             id: item.id, name: item.name, ticker: item.ticker,
             price, previousClose: Number.isFinite(previous) ? previous : null,
