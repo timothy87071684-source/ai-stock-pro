@@ -106,6 +106,31 @@ function init(m){
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));b.classList.add("active");el(b.dataset.tab).classList.add("active")}));
 
+function formatGlobalNumber(value){
+ return Number(value).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+async function loadGlobalQuotes(){
+ const status=el("global-data-status");
+ if(status)status.textContent="行情資料載入中…";
+ try{
+  const response=await fetch("/api/global/markets",{cache:"no-store"});
+  const payload=await response.json();
+  if(!response.ok||!payload.ok)throw new Error(payload.error||"全球行情服務暫時無法使用");
+  (payload.data||[]).forEach(item=>{
+   const host=el("global-quote-"+item.id);if(!host)return;
+   if(item.error){host.innerHTML='<span class="quote-unavailable">暫時無法取得報價</span>';return;}
+   const positive=Number(item.change)>=0;
+   const change=item.change==null?"—":(positive?"+":"")+formatGlobalNumber(item.change);
+   const pct=item.changePercent==null?"—":(positive?"+":"")+Number(item.changePercent).toFixed(2)+"%";
+   host.innerHTML='<strong>'+formatGlobalNumber(item.price)+'</strong><span class="'+(positive?"quote-up":"quote-down")+'">'+change+' ('+pct+')</span>';
+  });
+  if(status)status.textContent="資料來源 Yahoo Finance · "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW")+" · 報價可能延遲";
+ }catch(error){
+  console.error("Global market data error:",error);
+  if(status)status.textContent="全球行情暫時無法取得；下方 TradingView 圖表仍可使用";
+  ["spx","nasdaq","tw","sox","vix","dxy"].forEach(id=>{const host=el("global-quote-"+id);if(host)host.innerHTML='<span class="quote-unavailable">報價暫不可用</span>'});
+ }
+}
 function initGlobal(){
  const items=[
   {id:"global-spx",name:"S&P 500",symbol:"SP:SPX"},
