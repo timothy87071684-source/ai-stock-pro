@@ -95,7 +95,7 @@ export default {
             change, changePercent: Number.isFinite(previous) && previous !== 0 ? change / previous * 100 : null,
             fiveDayChangePercent,
             currency: meta.currency || "", exchange: meta.exchangeName || "",
-            marketTime: meta.regularMarketTime || null, marketState: meta.marketState || "UNKNOWN",
+            marketTime: meta.regularMarketTime || null, marketState: meta.marketState || "UNKNOWN", marketTimeISO: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : null,
             source: "Yahoo Finance"
           };
         } catch (error) {
