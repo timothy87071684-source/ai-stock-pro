@@ -47,7 +47,7 @@ export default {
         { id: "tw", name: "台灣加權指數", ticker: "^TWII" },
         { id: "sox", name: "費城半導體", ticker: "^SOX" },
         { id: "vix", name: "VIX", ticker: "^VIX" },
-        { id: "twdneer", name: "台幣名目有效匯率指數（NEER）", ticker: "D.N.B.TW" }
+        { id: "twdneer", name: "台幣", ticker: "D.N.B.TW" }
       ];
       const results = await Promise.all(symbols.map(async item => {
         try {
@@ -92,13 +92,24 @@ export default {
           }
           if (item.id === "twdneer") {
             // BIS 已確認的台灣月頻名目廣義 NEER 序列：Monthly / Nominal / Broad / Chinese Taipei。
-            const endpoint = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_EER/1.0/M.N.B.TW?lastNObservations=12&startPeriod=" +
-              new Date(Date.now() - 400 * 86400000).toISOString().slice(0,7) + "&format=csv";
-            const upstream = await fetch(endpoint, {
-              headers: { "accept": "text/csv, application/vnd.sdmx.data+csv;version=1.0.0", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
-              cf: { cacheTtl: 3600, cacheEverything: true }
-            });
-            if (!upstream.ok) throw new Error("BIS NEER 資料回應 " + upstream.status);
+            const startPeriod = new Date(Date.now() - 400 * 86400000).toISOString().slice(0,7);
+            const endpoints = [
+              "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_EER/1.0/M.N.B.TW?lastNObservations=12&startPeriod=" + startPeriod + "&format=csv",
+              "https://stats.bis.org/api/v1/data/WS_EER/M.N.B.TW?lastNObservations=12&startPeriod=" + startPeriod + "&format=csv"
+            ];
+            let upstream = null;
+            let lastStatus = 0;
+            for (const endpoint of endpoints) {
+              try {
+                const response = await fetch(endpoint, {
+                  headers: { "accept": "text/csv, application/vnd.sdmx.data+csv;version=2.1.0, application/vnd.sdmx.data+csv;version=1.0.0", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
+                  cf: { cacheTtl: 3600, cacheEverything: true }
+                });
+                if (response.ok) { upstream = response; break; }
+                lastStatus = response.status;
+              } catch (_) { lastStatus = 0; }
+            }
+            if (!upstream) throw new Error("BIS NEER v2／v1 來源皆無法取得資料（最後狀態 " + (lastStatus || "連線失敗") + "）");
             const csv = (await upstream.text()).trim();
             const lines = csv.split(/\r?\n/).filter(line => line.trim());
             const headerLineIndex = lines.findIndex(line => line.includes("TIME_PERIOD") && line.includes("OBS_VALUE"));
