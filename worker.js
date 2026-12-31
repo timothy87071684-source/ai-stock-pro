@@ -193,38 +193,52 @@ export default {
     }
 
     if (url.pathname === "/api/stock/diagnosis") {
-      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
-      const market = url.searchParams.get("market") === "us" ? "us" : "tw";
-      const raw = String(url.searchParams.get("symbol") || "").trim().toUpperCase();
-      const symbol = market === "tw" ? raw.replace(/\.(TW|TWO)$/,"") : raw;
-      if (!(market === "tw" ? /^\d{4,6}[A-Z]?$/.test(symbol) : /^[A-Z.]{1,8}$/.test(symbol))) return json({error:"股票代號格式不正確"},400);
-      try {
-        const ticker = market === "tw" ? symbol + (["6488","4979","3081"].includes(symbol) ? ".TWO" : ".TW") : symbol;
-        const endpoint = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ticker));
-        endpoint.search = "range=6mo&interval=1d";
-        const response = await fetch(endpoint,{headers:{"accept":"application/json","user-agent":"Mozilla/5.0 AI-STOCK-PRO/2.0"},cf:{cacheTtl:300,cacheEverything:true}});
-        if(!response.ok) throw new Error("行情來源回應 "+response.status);
-        const result=(await response.json())?.chart?.result?.[0];
-        const q=result?.indicators?.quote?.[0], closes=(q?.close||[]).map(Number).filter(x=>Number.isFinite(x)&&x>0), volumes=(q?.volume||[]).map(x=>Number(x)||0);
-        if(closes.length<61) throw new Error("有效日線不足 60 個交易日，暫時無法完整計算技術面");
-        const last=closes.length-1, price=closes[last], avg=n=>closes.slice(-n).reduce((a,b)=>a+b,0)/n;
-        const ma5=avg(5),ma20=avg(20),ma60=avg(60);
-        let gains=0,losses=0;for(let j=last-13;j<=last;j++){const d=closes[j]-closes[j-1];gains+=Math.max(0,d);losses+=Math.max(0,-d);}
-        const rsi=losses===0?100:100-100/(1+gains/losses);
-        const ema=(values,p)=>{const k=2/(p+1);let e=values[0];for(let j=1;j<values.length;j++)e=values[j]*k+e*(1-k);return e;};
-        const macd=ema(closes.slice(-80),12)-ema(closes.slice(-80),26);
-        const avgVol=volumes.slice(-21,-1).reduce((a,b)=>a+b,0)/Math.max(1,volumes.slice(-21,-1).length);
-        const vr=avgVol>0?volumes[volumes.length-1]/avgVol:null;
-        const change5=(price/closes[last-5]-1)*100,change20=(price/closes[last-20]-1)*100;
-        let score=50;
-        score+=(price>ma5?8:-8)+(price>ma20?12:-12)+(price>ma60?12:-12);
-        score+=rsi>=55&&rsi<=70?10:rsi>70?-5:rsi<30?4:rsi<45?-5:0;
-        score+=macd>0?8:-8;score+=vr!=null&&vr>=1.5&&change5>0?8:vr!=null&&vr>=1.5&&change5<0?-8:0;
-        score=Math.max(0,Math.min(100,score));
-        const technical={price:Number(price.toFixed(2)),ma5:Number(ma5.toFixed(2)),ma20:Number(ma20.toFixed(2)),ma60:Number(ma60.toFixed(2)),rsi14:Number(rsi.toFixed(1)),macd:Number(macd.toFixed(3)),volumeRatio:vr==null?null:Number(vr.toFixed(2)),change5:Number(change5.toFixed(2)),change20:Number(change20.toFixed(2)),score};
-        technical.summary=price>ma20&&ma20>ma60?"股價位於 MA20、MA60 之上，趨勢結構偏強。":price<ma20&&ma20<ma60?"股價低於 MA20、MA60，趨勢結構偏弱。":"均線排列尚未形成一致方向，宜觀察量價確認。";
-        return json({ok:true,market,symbol,ticker,fetchedAt:new Date().toISOString(),source:"Yahoo Finance 歷史日線",fundamental:{score:null,pe:null,pb:null,dividendYield:null,revenueYoY:null,epsTrend:null,summary:"基本面正式財報與估值來源尚未串接；欄位保留，暫不計分。"},chips:{score:null,foreign5:null,trust5:null,dealer5:null,margin:null,short:null,summary:"法人買賣超及融資融券來源尚未串接；不以成交量推定法人方向。"},technical,verdict:"目前技術面可計算；基本面與籌碼面尚待正式資料源，暫不產生三面向綜合分數。"});
-      } catch(error) { return json({ok:false,error:error.message},502); }
+      if(request.method!=="GET")return json({error:"Method not allowed"},405);
+      const market=url.searchParams.get("market")==="us"?"us":"tw";
+      const symbol=String(url.searchParams.get("symbol")||"").trim().toUpperCase().replace(/\.(TW|TWO)$/,"");
+      if(!(market==="tw"?/^\d{4,6}[A-Z]?$/.test(symbol):/^[A-Z.]{1,8}$/.test(symbol)))return json({error:"股票代號格式不正確"},400);
+      const get=async(u,ttl=900)=>{const r=await fetch(u,{headers:{"accept":"application/json","user-agent":"Mozilla/5.0 AI-STOCK-PRO/2.0"},cf:{cacheTtl:ttl,cacheEverything:true}});if(!r.ok)throw new Error("來源 HTTP "+r.status);return r.json();};
+      const rows=x=>{const fs=x?.fields||[],ds=x?.data||x?.aaData||x?.result||[];return Array.isArray(ds)?ds.map(r=>Array.isArray(r)?Object.fromEntries(fs.map((f,i)=>[String(f),r[i]])):r):[];};
+      const key=(r,parts)=>Object.keys(r||{}).find(k=>parts.every(p=>k.toLowerCase().includes(p.toLowerCase())));
+      const num=(r,parts)=>{const k=key(r,parts);if(!k)return null;const n=Number(String(r[k]??"").replace(/[,％%]/g,""));return Number.isFinite(n)?n:null;};
+      const round=n=>n==null?null:Number(n.toFixed(2));
+      try{
+        const ticker=market==="tw"?symbol+(["6488","4979","3081"].includes(symbol)?".TWO":".TW"):symbol;
+        const q=await get("https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(ticker)+"?range=6mo&interval=1d",300);
+        const result=q?.chart?.result?.[0],quote=result?.indicators?.quote?.[0],closes=(quote?.close||[]).map(Number).filter(x=>Number.isFinite(x)&&x>0),volumes=(quote?.volume||[]).map(x=>Number(x)||0);
+        if(closes.length<61)throw new Error("有效日線不足 60 個交易日");
+        const i=closes.length-1,p=closes[i],avg=n=>closes.slice(-n).reduce((a,b)=>a+b,0)/n,ma5=avg(5),ma20=avg(20),ma60=avg(60);
+        let up=0,dn=0;for(let j=i-13;j<=i;j++){const d=closes[j]-closes[j-1];up+=Math.max(0,d);dn+=Math.max(0,-d);}
+        const rsi=dn===0?100:100-100/(1+up/dn),ema=(a,n)=>{const k=2/(n+1);let v=a[0];for(let j=1;j<a.length;j++)v=a[j]*k+v*(1-k);return v;},macd=ema(closes.slice(-80),12)-ema(closes.slice(-80),26);
+        const av=volumes.slice(-21,-1).reduce((a,b)=>a+b,0)/20,vr=av?volumes.at(-1)/av:null,c5=(p/closes[i-5]-1)*100,c20=(p/closes[i-20]-1)*100;
+        let ts=50+(p>ma5?8:-8)+(p>ma20?12:-12)+(p>ma60?12:-12)+(rsi>=55&&rsi<=70?10:rsi>70?-5:rsi<30?4:rsi<45?-5:0)+(macd>0?8:-8)+(vr>=1.5&&c5>0?8:vr>=1.5&&c5<0?-8:0);
+        const technical={price:round(p),ma5:round(ma5),ma20:round(ma20),ma60:round(ma60),rsi14:round(rsi),macd:round(macd),volumeRatio:round(vr),change5:round(c5),change20:round(c20),score:Math.max(0,Math.min(100,ts))};
+        technical.summary=p>ma20&&ma20>ma60?"股價位於 MA20、MA60 之上，趨勢結構偏強。":p<ma20&&ma20<ma60?"股價低於 MA20、MA60，趨勢結構偏弱。":"均線排列尚未形成一致方向，宜觀察量價確認。";
+        let fundamental={score:null,pe:null,pb:null,dividendYield:null,revenueYoY:null,epsTrend:null,summary:"美股基本面資料源尚未串接。"};
+        let chips={score:null,foreign5:null,trust5:null,dealer5:null,margin:null,short:null,summary:"美股機構資金及持倉資料尚未串接。"};
+        if(market==="tw"){
+          const otc=["6488","4979","3081","3105","3529","6533","5274","6667"].includes(symbol);
+          const [vdata,rdata]=await Promise.allSettled([
+            get(otc?"https://www.tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis":"https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL",3600),
+            get(otc?"https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O":"https://openapi.twse.com.tw/v1/opendata/t187ap05_L",3600)
+          ]);
+          const match=(z)=>z.status==="fulfilled"?(Array.isArray(z.value)?z.value:rows(z.value)).find(r=>String(r["證券代號"]??r["公司代號"]??r["股票代號"]??"").trim()===symbol)||null:null;
+          const vrw=match(vdata),rrw=match(rdata);
+          const pe=vrw?(num(vrw,["本益比"])??num(vrw,["peratio"])):null,pb=vrw?(num(vrw,["股價淨值比"])??num(vrw,["股價淨值"])):null,dy=vrw?(num(vrw,["殖利率"])??num(vrw,["dividend yield"])):null,yoy=rrw?(num(rrw,["去年同月增減"])??num(rrw,["營收年增率"])):null;
+          fundamental={score:null,pe:round(pe),pb:round(pb),dividendYield:dy==null?null:round(dy)+"%",revenueYoY:yoy==null?null:round(yoy)+"%",epsTrend:null,summary:pe!=null||pb!=null||yoy!=null?"已取得交易所估值／最新月營收快照；完整 EPS、毛利率與現金流仍待整合。":"交易所未回傳此代號估值或營收資料。"};
+          let inst=null,instDate=null;
+          for(let back=0;back<5&&!inst;back++){
+            const d=new Date(Date.now()-back*86400000),date=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
+            try{const x=await get("https://www.twse.com.tw/rwd/zh/fund/T86?date="+date+"&selectType=ALLBUT0999&response=json",900);inst=rows(x).find(r=>String(r["證券代號"]??"").trim()===symbol)||null;if(inst)instDate=x.date||date;}catch(e){}
+          }
+          const foreign=inst?(num(inst,["外陸資買賣超股數"])??num(inst,["外資買賣超"])):null,trust=inst?(num(inst,["投信買賣超股數"])??num(inst,["投信買賣超"])):null,dealer=inst?(num(inst,["自營商買賣超股數"])??num(inst,["自營商買賣超"])):null;
+          let margin=null,short=null;
+          try{const d=new Date(),date=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0"),mx=otc?await get("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance",1800):await get("https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date="+date+"&selectType=ALL&response=json",1800);const mr=rows(mx).find(r=>String(r["股票代號"]??r["證券代號"]??"").trim()===symbol);if(mr){margin=num(mr,["融資今日餘額"])??num(mr,["融資餘額"]);short=num(mr,["融券今日餘額"])??num(mr,["融券餘額"]);}}catch(e){}
+          const fmt=n=>n==null?null:n.toLocaleString("zh-TW")+" 股";
+          chips={score:null,foreign5:fmt(foreign),trust5:fmt(trust),dealer5:fmt(dealer),margin:margin==null?null:margin.toLocaleString("zh-TW")+" 張",short:short==null?null:short.toLocaleString("zh-TW")+" 張",summary:inst?"已取得最近交易日三大法人買賣超"+(instDate?"（"+instDate+"）":"")+"；融資融券依官方資料回傳狀況顯示。":"目前未取得最近交易日法人資料；不以成交量推估法人動向。"};
+        }
+        return json({ok:true,market,symbol,ticker,fetchedAt:new Date().toISOString(),source:market==="tw"?"Yahoo Finance／證交所／櫃買中心公開資料":"Yahoo Finance 歷史日線",fundamental,chips,technical,verdict:market==="tw"?"基本面與籌碼面已連接官方公開資料快照；目前僅技術面計分，基本面與籌碼面待歷史序列完整後再評分。":"美股目前提供技術面；基本面與機構資金資料尚待可靠免費來源串接。"});
+      }catch(e){return json({ok:false,error:e.message},502);}
     }
 
     if (url.pathname === "/api/screener") {
