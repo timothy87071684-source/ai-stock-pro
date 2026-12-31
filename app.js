@@ -238,7 +238,7 @@ function renderMoneyThemes(m,groups,meta){
  const host=el(m+"-themes");if(!host)return;
  const valid=(groups||[]).filter(g=>Number.isFinite(g.change5)&&Number.isFinite(g.change20)&&g.stockCount>0);
  if(!valid.length){host.innerHTML='<div class="empty-state">族群行情暫時不足，請稍後重新整理。</div>';return;}
- const ranked=[...valid].sort((a,b)=>b.change5-a.change5);
+ const ranked=[...valid].sort((a,b)=>b.change5-a.change5).slice(0,5);
  host.innerHTML='<div class="money-theme-note">依族群成分股近 5／20 個交易日平均報酬與上漲家數排序；數值為等權價格表現估算，不是實際法人買賣超或 ETF 資金流。資料來源：'+esc(meta?.source||"Yahoo Finance")+'。</div>'+ranked.map((g,i)=>{
   const tone=g.change5>=0?"theme-bull":"theme-bear";
   const leaders=(g.leaders||[]).map(s=>esc(s.ticker)+" "+(s.change5>=0?"+":"")+s.change5.toFixed(2)+"%").join("、");
