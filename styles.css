@@ -181,3 +181,58 @@ tv-advanced-chart{display:block;width:100%;height:100%;min-height:460px}
 .analysis-signal-card{margin-bottom:10px}
 .analysis-footnote{padding:10px 2px 0}
 @media(max-width:650px){.analysis-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.analysis-kpis>div{padding:9px}.analysis-kpis strong{font-size:15px}.analysis-columns{grid-template-columns:1fr}.analysis-signal{gap:8px}.analysis-signal span{flex-basis:34%}}
+
+
+/* Readability and 24-hour scrollable news archive */
+body{font-size:15px;line-height:1.65}
+.global-intro b,.global-card-head b{font-size:16px}
+.global-intro p{font-size:14px;line-height:1.85}
+.global-card-head small{font-size:12px}
+.global-quote strong{font-size:25px}
+.global-quote span{font-size:14px}
+.quote-five-day{font-size:12px}
+.global-data-status,.global-disclaimer{font-size:12px;line-height:1.85}
+.brief-top b{font-size:17px}
+.brief-top span{font-size:12px}
+.market-stance small{font-size:13px}
+.market-stance strong{font-size:22px}
+.market-stance p{font-size:14px;line-height:1.85}
+.analysis-kpis small{font-size:13px}
+.analysis-kpis strong{font-size:21px}
+.analysis-card h3{font-size:15px}
+.analysis-signal{font-size:13px;line-height:1.8;padding:10px 0}
+.analysis-recommendation{font-size:15px;line-height:1.9}
+.analysis-card p{font-size:13px;line-height:1.9}
+.analysis-card small,.analysis-footnote{font-size:12px;line-height:1.9}
+.event-heading h2{font-size:23px}
+.event-date,.news-filter{font-size:13px}
+.news-filter{line-height:1.8}
+.live-news-feed{
+ display:block;
+ max-height: min(72vh, 900px);
+ min-height:280px;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+ scrollbar-gutter:stable;
+ padding:0 10px 0 0;
+}
+.live-news-feed::-webkit-scrollbar{width:10px}
+.live-news-feed::-webkit-scrollbar-track{background:#0b1626;border-radius:10px}
+.live-news-feed::-webkit-scrollbar-thumb{background:#405875;border:2px solid #0b1626;border-radius:10px}
+.live-news-feed{scrollbar-color:#405875 #0b1626;scrollbar-width:thin}
+.live-news-item{padding:19px 17px 18px 19px}
+.live-news-meta{font-size:12px}
+.flash-badge,.news-category{font-size:12px}
+.news-title-zh{font-size:17px!important;line-height:1.85!important}
+.news-verdict b{font-size:13px}
+.news-verdict span,.news-original,.news-source{font-size:12px}
+.news-original p{font-size:13px;line-height:1.8}
+.event-footnote{font-size:12px;line-height:1.9}
+@media(max-width:700px){
+ body{font-size:14px}
+ .global-quote strong{font-size:23px}
+ .news-title-zh{font-size:16px!important}
+ .live-news-feed{max-height:68vh}
+ .analysis-kpis small{font-size:11px}
+ .analysis-kpis strong{font-size:16px}
+}
