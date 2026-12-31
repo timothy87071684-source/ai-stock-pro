@@ -95,9 +95,10 @@ export default {
             const startPeriod = new Date(Date.now() - 400 * 86400000).toISOString().slice(0,7);
             const endpoints = [
               "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_EER/1.0/M.N.B.TW?lastNObservations=12&startPeriod=" + startPeriod + "&format=csv",
-              "https://stats.bis.org/api/v1/data/WS_EER/M.N.B.TW?lastNObservations=12&startPeriod=" + startPeriod + "&format=csv"
+              "https://stats.bis.org/api/v1/data/WS_EER/M.N.B.TW/all?lastNObservations=12&startPeriod=" + startPeriod + "&format=csv"
             ];
-            let upstream = null;
+            let csv = "";
+            let dataSource = "BIS";
             let lastStatus = 0;
             for (const endpoint of endpoints) {
               try {
@@ -105,25 +106,49 @@ export default {
                   headers: { "accept": "text/csv, application/vnd.sdmx.data+csv;version=2.1.0, application/vnd.sdmx.data+csv;version=1.0.0", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
                   cf: { cacheTtl: 3600, cacheEverything: true }
                 });
-                if (response.ok) { upstream = response; break; }
+                if (response.ok) { csv = await response.text(); break; }
                 lastStatus = response.status;
               } catch (_) { lastStatus = 0; }
             }
-            if (!upstream) throw new Error("BIS NEER v2／v1 來源皆無法取得資料（最後狀態 " + (lastStatus || "連線失敗") + "）");
-            const csv = (await upstream.text()).trim();
-            const lines = csv.split(/\r?\n/).filter(line => line.trim());
-            const headerLineIndex = lines.findIndex(line => line.includes("TIME_PERIOD") && line.includes("OBS_VALUE"));
-            if (headerLineIndex < 0 || lines.length <= headerLineIndex + 1) throw new Error("BIS 回傳格式未包含 TIME_PERIOD／OBS_VALUE 欄位");
-            const headers = lines[headerLineIndex].split(",").map(value => value.replace(/^"|"$/g, ""));
-            const timeIndex = headers.indexOf("TIME_PERIOD");
-            const valueIndex = headers.indexOf("OBS_VALUE");
-            if (timeIndex < 0 || valueIndex < 0) throw new Error("BIS NEER CSV 欄位格式異常");
-            const observations = lines.slice(headerLineIndex + 1).map(line => {
-              const values = line.split(",").map(value => value.replace(/^"|"$/g, ""));
-              return { date: values[timeIndex], value: Number(values[valueIndex]) };
-            }).filter(point => /^\d{4}-\d{2}$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
+            // BIS API 故障時，改由 FRED 下載同一條 BIS 廣義 NEER 序列（NBTWBIS），不是改用美元兌台幣。
+            if (!csv) {
+              try {
+                const fallback = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=NBTWBIS", {
+                  headers: { "accept": "text/csv,text/plain", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
+                  cf: { cacheTtl: 3600, cacheEverything: true }
+                });
+                if (fallback.ok) {
+                  csv = await fallback.text();
+                  dataSource = "FRED（轉載 BIS）";
+                } else {
+                  lastStatus = fallback.status;
+                }
+              } catch (_) { lastStatus = 0; }
+            }
+            if (!csv) throw new Error("BIS API 與 FRED 備援皆無法取得資料（最後狀態 " + (lastStatus || "連線失敗") + "）");
+            const lines = csv.trim().split(/\\r?\\n/).filter(line => line.trim());
+            let observations = [];
+            if (dataSource === "BIS") {
+              const headerLineIndex = lines.findIndex(line => line.includes("TIME_PERIOD") && line.includes("OBS_VALUE"));
+              if (headerLineIndex < 0 || lines.length <= headerLineIndex + 1) throw new Error("BIS 回傳格式未包含 TIME_PERIOD／OBS_VALUE 欄位");
+              const headers = lines[headerLineIndex].split(",").map(value => value.replace(/^"|"$/g, ""));
+              const timeIndex = headers.indexOf("TIME_PERIOD");
+              const valueIndex = headers.indexOf("OBS_VALUE");
+              if (timeIndex < 0 || valueIndex < 0) throw new Error("BIS NEER CSV 欄位格式異常");
+              observations = lines.slice(headerLineIndex + 1).map(line => {
+                const values = line.split(",").map(value => value.replace(/^"|"$/g, ""));
+                return { date: values[timeIndex], value: Number(values[valueIndex]) };
+              });
+            } else {
+              observations = lines.slice(1).map(line => {
+                const values = line.split(",");
+                return { date: values[0], value: Number(values[1]) };
+              });
+            }
+            observations = observations.filter(point => /^\\d{4}-\\d{2}(?:-\\d{2})?$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
+              .map(point => ({ ...point, date: point.date.slice(0, 7) }))
               .sort((a,b) => a.date.localeCompare(b.date));
-            if (observations.length < 2) throw new Error("BIS NEER 有效觀測值不足");
+            if (observations.length < 2) throw new Error(dataSource + " NEER 有效觀測值不足");
             const latest = observations[observations.length - 1];
             const previous = observations[observations.length - 2];
             const change = latest.value - previous.value;
@@ -131,9 +156,9 @@ export default {
               id: item.id, name: item.name, ticker: item.ticker, price: latest.value,
               previousClose: previous.value, change, changePercent: change / previous.value * 100,
               fiveDayChangePercent: null,
-              currency: "Index", exchange: "BIS", marketState: "MONTHLY_CLOSE",
+              currency: "Index", exchange: dataSource, marketState: "MONTHLY_CLOSE",
               dataDate: latest.date, marketTimeISO: new Date(latest.date + "-01T00:00:00Z").toISOString(),
-              source: "Bank for International Settlements（BIS）月頻廣義 NEER"
+              source: dataSource + "（BIS 月頻廣義 NEER）"
             };
           }
           if (item.id === "tw") {
