@@ -133,7 +133,7 @@ function renderGlobalBrief(data){
  }
  const r=weight?score/weight:0;
  let regime="資料不足",cls="neutral",why="有效訊號不足，暫不做方向性判斷。";
- if(weight){
+ if(weight && signals.length>=4){
   if(r>=.38){regime="風險偏好上升｜偏多";cls="positive";why="跨市場趨勢偏正、風險情緒尚可；可選擇性布局，但不宜追高。";}
   else if(r>=.15){regime="溫和偏多｜選擇性布局";cls="positive";why="多方訊號略占優勢，但市場共識仍有限，優先挑選基本面與趨勢俱佳標的。";}
   else if(r<=-.38){regime="風險趨避｜防守優先";cls="caution";why="趨勢轉弱或波動壓力偏高，先控制曝險與槓桿，等待市場止穩。";}
