@@ -110,34 +110,62 @@ function formatGlobalNumber(value){
  return Number(value).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 function renderGlobalBrief(data){
- const byId=Object.fromEntries(data.map(item=>[item.id,item]));
- const valid=id=>byId[id]?.changePercent!=null&&Number.isFinite(Number(byId[id].changePercent));
- const pct=id=>Number(byId[id].changePercent);
- const five=id=>byId[id]?.fiveDayChangePercent!=null&&Number.isFinite(Number(byId[id].fiveDayChangePercent))?Number(byId[id].fiveDayChangePercent):null;
- const usIds=["nqf"].filter(valid);
- const usAvg=usIds.length?usIds.reduce((sum,id)=>sum+pct(id),0)/usIds.length:null;
- const usText=usAvg===null?"那斯達克期貨：資料不足":"那斯達克期貨："+(usAvg>0?"+":"")+usAvg.toFixed(2)+"%";
- const twText=valid("tw")?"台股現貨："+(pct("tw")>0.15?"偏強":pct("tw")< -0.15?"偏弱":"震盪")+"（"+(pct("tw")>0?"+":"")+pct("tw").toFixed(2)+"%）":"台股現貨：資料不足";
- const soxText=valid("txf")?"台指期全："+(pct("txf")>0?"+":"")+pct("txf").toFixed(2)+"%":"台指期全：資料不足";
- const vixLevel=valid("vix")?Number(byId.vix.price):null;
- const risk=vixLevel===null?"VIX：資料不足":vixLevel>=30?"VIX 高於 30，市場壓力偏高":vixLevel>=25?"VIX 高於 25，波動風險升高":pct("vix")>=8?"VIX 單日明顯上升，避險情緒升溫":pct("vix")<=-8?"VIX 明顯回落，避險情緒降溫":"VIX 水準與日變化未顯示明顯警訊";
- const twdStrength=valid("twdneer")?(pct("twdneer")>=0.15?"台幣指數上升，台幣相對貿易夥伴走強":pct("twdneer")<=-0.15?"台幣指數下降，台幣相對貿易夥伴走弱":"台幣指數變動不大"):"台幣 NEER：資料不足";
- const fiveIds=["nqf"].filter(id=>five(id)!==null);
- const fiveAvg=fiveIds.length?fiveIds.reduce((sum,id)=>sum+five(id),0)/fiveIds.length:null;
- const fiveText=fiveAvg===null?"那斯達克期貨五日動能：資料不足":"那斯達克期貨五日變化 "+(fiveAvg>0?"+":"")+fiveAvg.toFixed(2)+"%";
+ const d=Object.fromEntries(data.map(x=>[x.id,x]));
+ const ok=id=>d[id]&&Number.isFinite(Number(d[id].changePercent));
+ const day=id=>ok(id)?Number(d[id].changePercent):null;
+ const five=id=>d[id]?.fiveDayChangePercent!=null&&Number.isFinite(Number(d[id].fiveDayChangePercent))?Number(d[id].fiveDayChangePercent):null;
+ let score=0,weight=0;const signals=[];
+ const signal=(name,value,threshold,w,pos,neg,invert=false)=>{
+  if(value===null||!Number.isFinite(value))return;
+  let p=Math.abs(value)>=threshold?(value>0?w:-w):0;if(invert)p=-p;
+  score+=p;weight+=w;signals.push({name,p,text:p>0?pos:p<0?neg:"訊號中性"});
+ };
+ signal("那斯達克期貨｜單日",day("nqf"),0.35,1,"成長股短線動能偏強","成長股短線動能轉弱");
+ signal("那斯達克期貨｜五日",five("nqf"),1.2,1,"美股五日趨勢偏多","美股五日趨勢偏空");
+ signal("費半｜單日",day("sox"),0.5,1,"半導體短線偏強","半導體短線承壓");
+ signal("費半｜五日",five("sox"),1.5,1,"半導體中短線偏多","半導體中短線偏弱");
+ signal("台指期｜單日",day("txf"),0.35,1,"台灣期貨盤勢偏強","台灣期貨盤勢偏弱");
+ signal("台股現貨｜單日",day("tw"),0.35,1,"台股現貨偏強","台股現貨偏弱");
+ if(ok("vix")){
+  const v=Number(d.vix.price),vp=v>=30?-2:v>=25?-1.5:v<18?1:0;
+  score+=vp;weight+=2;signals.push({name:"VIX｜波動水準",p:vp,text:v>=30?"高壓力區，防守優先":v>=25?"波動升高，降低追價":v<18?"波動偏低，情緒相對穩定":"中度波動，持續觀察"});
+  signal("VIX｜單日變化",day("vix"),8,1,"VIX 回落，避險壓力緩和","VIX 急升，避險需求升溫",true);
+ }
+ const r=weight?score/weight:0;
+ let regime="資料不足",cls="neutral",why="有效訊號不足，暫不做方向性判斷。";
+ if(weight){
+  if(r>=.38){regime="風險偏好上升｜偏多";cls="positive";why="跨市場趨勢偏正、風險情緒尚可；可選擇性布局，但不宜追高。";}
+  else if(r>=.15){regime="溫和偏多｜選擇性布局";cls="positive";why="多方訊號略占優勢，但市場共識仍有限，優先挑選基本面與趨勢俱佳標的。";}
+  else if(r<=-.38){regime="風險趨避｜防守優先";cls="caution";why="趨勢轉弱或波動壓力偏高，先控制曝險與槓桿，等待市場止穩。";}
+  else if(r<=-.15){regime="偏弱震盪｜降低追價";cls="caution";why="空方訊號略占優勢，避免急於抄底，保留資金等待確認。";}
+  else{regime="多空拉鋸｜中性觀察";why="訊號分歧，暫無明確方向優勢，以分批進出與風險控管為主。";}
+ }
+ const pos=signals.filter(x=>x.p>0).length,neg=signals.filter(x=>x.p<0).length;
+ const agree=pos+neg?Math.round(Math.max(pos,neg)/(pos+neg)*100):0;
+ const tw=[day("txf"),day("tw")].filter(x=>x!==null),twAvg=tw.length?tw.reduce((a,b)=>a+b,0)/tw.length:null;
+ const twText=twAvg===null?"台股訊號不足":twAvg>=.35?"台股短線偏強":twAvg<=-.35?"台股短線偏弱":"台股短線整理";
+ const soxText=ok("sox")?(day("sox")>=.5?"半導體當日偏強":day("sox")<=-.5?"半導體當日承壓":"半導體當日整理"):"費半資料不足";
+ const v=ok("vix")?Number(d.vix.price):null;
+ const riskText=v===null?"VIX 缺值，無法完整衡量避險需求":v>=30?"VIX ≥30：高壓力區，優先檢查回撤與槓桿":v>=25?"VIX 25–30：波動升高，避免追高與過度集中":v>=18?"VIX 18–25：中度波動，觀察是否續升":"VIX <18：波動偏低，但不代表沒有尾端風險";
+ const fx=d.twdneer&&Number.isFinite(Number(d.twdneer.price))?"台幣廣義有效匯率 "+formatGlobalNumber(d.twdneer.price)+"（"+(d.twdneer.dataDate||"月份未提供")+"；月頻、2020=100）。"+(Number(d.twdneer.changePercent)<0?"月指數走弱。":Number(d.twdneer.changePercent)>0?"月指數走強。":"月變動不大。")+"僅作中期背景，不納入短線分數。":"台幣指數資料不足，不納入短線評分。";
+ const advice=cls==="positive"?(r>=.38?"偏多策略：新資金分 3–4 批進場，優先大型、獲利品質佳且趨勢確認的標的；避免單一產業過度集中。":"選擇性布局：以相對強勢、財務穩健標的為主，小幅分批並保留現金，等待台股與費半同步確認。"):cls==="caution"?(r<=-.38?"防守策略：暫緩高波動標的加碼，降低槓桿與集中度，檢查停損及部位上限；等待 VIX 回落與指數止跌。":"降低追價：以小部位、分批為主，保留現金，等待那斯達克、費半及台股重新轉強。"):"中性策略：避免一次投入或押單一方向，採定期分批與再平衡，預先設定單一標的及產業曝險上限。";
+ const trigger=cls==="positive"?"多方延續條件：那斯達克與費半五日動能維持正值，台指期／現貨同步走強，VIX 不急升。":cls==="caution"?"風險解除條件：VIX 回落、那斯達克與費半止跌轉強，台指期與現貨不再同步走弱。":"方向確認：觀察那斯達克與費半五日動能是否同向，並確認台指期與現貨同步性；VIX 急升則提高防守。";
  const alerts=[];
- if(valid("txf")&&pct("txf")<=-1.5)alerts.push("台指期全單日跌幅達 1.5% 以上");
- if(valid("nqf")&&pct("nqf")<=-2)alerts.push("那斯達克期全單日跌幅達 2% 以上");
- 
- if(valid("tw")&&pct("tw")<=-2)alerts.push("台灣加權指數單日跌幅達 2% 以上");
- if(valid("vix")&&vixLevel>=25)alerts.push("VIX 已達 25，波動風險升高");
- if(valid("vix")&&pct("vix")>=10)alerts.push("VIX 單日上升 10% 以上");
- if(valid("twdneer")&&pct("twdneer")<=-0.5)alerts.push("台幣指數明顯走弱");
- let stance="中性觀望",stanceClass="neutral",stanceWhy="不同市場交易時間不一致，應分開觀察；目前訊號未形成明確共識。";
- if(usAvg!==null&&usAvg>=0.5&&(vixLevel===null||vixLevel<25)){stance="那斯達克期貨偏強";stanceClass="positive";stanceWhy="那斯達克期貨上漲，且 VIX 未達高波動門檻；台指期另行觀察。";}
- else if((usAvg!==null&&usAvg<=-1)||(vixLevel!==null&&vixLevel>=25)){stance="那斯達克期貨／風險情緒偏弱";stanceClass="caution";stanceWhy="那斯達克期貨走弱或 VIX 偏高；台指期另行觀察。";}
+ if(day("txf")!==null&&day("txf")<=-1.5)alerts.push("台指期單日跌幅達 1.5%：留意台股開盤跳空及槓桿部位。");
+ if(day("nqf")!==null&&day("nqf")<=-2)alerts.push("那斯達克期貨單日跌幅達 2%：成長股與高估值族群風險升高。");
+ if(day("tw")!==null&&day("tw")<=-2)alerts.push("台股現貨單日跌幅達 2%：避免僅因跌深而攤平。");
+ if(v!==null&&v>=25)alerts.push("VIX 高於 25：提高風險折扣並檢查部位集中度。");
+ if(day("vix")!==null&&day("vix")>=10)alerts.push("VIX 單日上升 10% 以上：避險需求快速升溫。");
+ if(day("sox")!==null&&day("sox")<=-2)alerts.push("費半單日跌幅達 2%：半導體供應鏈短線風險升高。");
  const host=el("global-market-brief");if(!host)return;
- host.innerHTML='<div class="brief-top"><b>全球市場方向與風險判讀</b><span>分市場判讀，避免混用不同交易日；非投資建議</span></div><div class="market-stance '+stanceClass+'"><div><small>美股風險偏好</small><strong>'+stance+'</strong></div><p>'+stanceWhy+'</p></div><div class="brief-grid">'+[usText,twText,soxText].map(line=>'<div class="brief-item">'+esc(line)+'</div>').join("")+'</div><div class="brief-risk"><b>美股五日動能：</b>'+esc(fiveText)+'<br><b>波動風險：</b>'+esc(risk)+'<br><b>台幣指數環境：</b>'+esc(twdStrength)+'</div><div class="market-alerts"><b>市場警示</b>'+(alerts.length?'<ul>'+alerts.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':'<p>目前未觸發預設的劇烈波動警示。</p>')+'</div>';
+ const rows=signals.map(x=>'<div class="analysis-signal"><span>'+esc(x.name)+'</span><b class="'+(x.p>0?"signal-positive":x.p<0?"signal-negative":"signal-neutral")+'">'+esc(x.text)+'</b></div>').join("");
+ host.innerHTML='<div class="brief-top"><b>全球市場策略與風險分析</b><span>跨市場規則模型｜非即時預測</span></div>'+
+ '<div class="market-stance '+cls+'"><div><small>市場風險狀態</small><strong>'+esc(regime)+'</strong></div><p>'+esc(why)+'</p></div>'+
+ '<div class="analysis-kpis"><div><small>綜合訊號分數</small><strong>'+(weight?(score>0?"+":"")+score.toFixed(1)+" / "+weight.toFixed(1):"—")+'</strong></div><div><small>多空訊號一致性</small><strong>'+(pos+neg?agree+"%":"資料不足")+'</strong></div><div><small>有效訊號</small><strong>'+signals.length+' 項</strong></div></div>'+
+ '<div class="analysis-columns"><section class="analysis-card"><h3>市場結構判讀</h3><div class="analysis-signal"><span>台灣市場</span><b>'+esc(twText)+'</b></div><div class="analysis-signal"><span>半導體族群</span><b>'+esc(soxText)+'</b></div><div class="analysis-signal"><span>波動／避險</span><b>'+esc(riskText)+'</b></div><div class="analysis-signal"><span>匯率背景</span><b>'+esc(fx)+'</b></div></section><section class="analysis-card"><h3>投資策略建議</h3><p class="analysis-recommendation">'+esc(advice)+'</p><p>'+esc(trigger)+'</p><small>執行原則：分批進出、避免過度槓桿，設定單一標的與產業曝險上限。</small></section></div>'+
+ '<section class="analysis-card analysis-signal-card"><h3>各項指標依據</h3>'+rows+'</section>'+
+ '<div class="market-alerts"><b>風險警示</b>'+(alerts.length?'<ul>'+alerts.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':'<p>目前未觸發預設劇烈波動門檻；仍須留意資料延遲及突發事件。</p>')+'</div>'+
+ '<div class="analysis-footnote">模型僅使用六欄資料：台指期、那斯達克期貨、台股現貨、費半、VIX、台幣指數。台幣指數為月頻資料，不參與短線評分；不同市場交易時段可能不一致。本分數是規則式風險摘要，未經完整歷史回測，不代表報酬預測或買賣保證。非個人化投資建議。</div>';
 }
 let globalQuoteTimer=null,globalQuoteClockTimer=null,globalQuoteLastChecked=0,globalQuoteLoading=false;
 const GLOBAL_QUOTE_REFRESH_MS=15000;
