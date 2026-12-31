@@ -234,31 +234,25 @@ function renderGlobalNews(items){
   return '<article class="live-news-item flash-news-item"><div class="live-news-meta"><span class="flash-badge">重大快訊</span><span class="news-category">'+esc(item.category||"全球重大事件")+'</span><time>'+esc(time)+'</time></div><a class="news-title-zh" href="'+esc(item.link)+'" target="_blank" rel="noopener noreferrer">'+esc(item.title)+'</a><div class="news-verdict '+tone+'"><b>'+esc(item.sentiment||"中性／待觀察")+'</b><span>影響程度 '+esc(item.impact||"待評估")+'｜'+esc(item.horizon||"待觀察")+'</span></div><details class="news-analysis"><summary>查看多空分析與影響範圍</summary>'+detail+'</details>'+original+'<div class="news-source">來源：'+esc(item.source||"新聞來源")+'</div></article>';
  }).join("");
 }
-const MONEY_THEMES={
- tw:[
-  {name:"AI／半導體先進製程",keys:["半導體","晶片","晶圓","台積電","tsmc","chip","semiconductor","foundry","CoWoS","先進封裝"],stocks:"2330 台積電、3711 日月光投控、2449 京元電子",why:"追蹤先進製程、先進封裝與 AI 晶片需求；留意資本支出及產能供需。"},
-  {name:"AI伺服器／高速運算",keys:["ai server","伺服器","server","gpu","人工智慧","資料中心","data center","雲端運算"],stocks:"2382 廣達、2317 鴻海、6669 緯穎",why:"觀察雲端業者資本支出、GPU出貨與伺服器組裝訂單。"},
-  {name:"散熱／電源／電網",keys:["cooling","liquid cooling","散熱","液冷","電源","power supply","電網","transformer","變壓器"],stocks:"3017 奇鋐、3324 雙鴻、2308 台達電",why:"AI機房功耗上升帶動散熱、電源與電力基礎建設需求。"},
-  {name:"記憶體／儲存",keys:["memory","dram","nand","hbm","記憶體","儲存"],stocks:"2408 南亞科、2344 華邦電、8299 群聯",why:"追蹤報價、庫存去化及 HBM／高階儲存供需變化。"},
-  {name:"金融／高股息",keys:["bank","financial","dividend","yield","銀行","金融","股利","高股息","壽險"],stocks:"2881 富邦金、2882 國泰金、2891 中信金",why:"利率、殖利率曲線與股利政策可能影響評價及資金偏好。"}
- ],
- us:[
-  {name:"AI算力／半導體",keys:["semiconductor","chip","gpu","artificial intelligence","nvidia","nvda","tsmc","broadcom","博通","輝達"],stocks:"NVDA、AVGO、TSM、AMD",why:"追蹤AI加速器、客製化晶片、先進製程與資本支出。"},
-  {name:"AI資料中心／電力基建",keys:["data center","datacenter","power demand","electricity","grid","cooling","液冷","資料中心","電力","電網","vertiv"],stocks:"VRT、ETN、CEG、GEV",why:"AI資料中心擴建推升電力、冷卻、配電及備援需求。"},
-  {name:"雲端／大型科技資本支出",keys:["cloud","hyperscaler","capex","capital expenditure","microsoft","amazon","google","alphabet","meta","雲端","資本支出"],stocks:"MSFT、AMZN、GOOGL、META",why:"觀察大型雲端業者資本支出與AI服務商業化速度。"},
-  {name:"網通／高速互連",keys:["networking","optical","optics","ethernet","switch","通信","光通訊","光纖","交換器","高速互連"],stocks:"ANET、AVGO、MRVL、CIEN",why:"AI叢集擴大帶動高速交換器、光通訊與互連需求。"},
-  {name:"金融／債券利率",keys:["federal reserve","fed","interest rate","treasury","bond yield","bank","financial","聯準會","利率","公債","殖利率","銀行"],stocks:"JPM、GS、XLF、TLT（ETF）",why:"利率路徑及殖利率曲線影響金融股、成長股估值與債券價格。"}
- ]
-};
-function renderMoneyThemes(m,items){
+function renderMoneyThemes(m,groups,meta){
  const host=el(m+"-themes");if(!host)return;
- const ranked=(MONEY_THEMES[m]||[]).map(t=>{
-  const matches=items.filter(x=>{const text=((x.originalTitle||"")+" "+(x.title||"")).toLowerCase();return t.keys.some(k=>text.includes(k.toLowerCase()))});
-  const bull=matches.filter(x=>x.sentiment==="偏多").length,bear=matches.filter(x=>x.sentiment==="偏空").length;
-  return {...t,count:matches.length,bull,bear,neutral:matches.length-bull-bear,latest:matches.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt))[0]};
- }).filter(t=>t.count>0).sort((a,b)=>b.count-a.count);
- if(!ranked.length){host.innerHTML='<div class="empty-state">最近 24 小時來源新聞中，尚未找到足夠關鍵字支持的題材。這不代表沒有資金流入，請稍後更新。</div>';return;}
- host.innerHTML='<div class="money-theme-note">依最近 24 小時新聞提及頻率與多空標籤整理；不是法人買賣超或實際資金流向。</div>'+ranked.map((t,i)=>'<article class="money-theme-card"><div class="money-theme-head"><b>'+String(i+1).padStart(2,"0")+'｜'+esc(t.name)+'</b><span>'+t.count+' 則相關新聞</span></div><div class="money-theme-stats"><span class="theme-bull">偏多 '+t.bull+'</span><span class="theme-bear">偏空 '+t.bear+'</span><span>中性 '+t.neutral+'</span></div><p>'+esc(t.why)+'</p><div class="money-theme-watch">觀察標的：'+esc(t.stocks)+'</div>'+(t.latest?'<a class="money-theme-link" href="'+esc(t.latest.link)+'" target="_blank" rel="noopener noreferrer">最新相關消息：'+esc(t.latest.title)+'</a>':'')+'</article>').join("");
+ const valid=(groups||[]).filter(g=>Number.isFinite(g.change5)&&Number.isFinite(g.change20)&&g.stockCount>0);
+ if(!valid.length){host.innerHTML='<div class="empty-state">族群行情暫時不足，請稍後重新整理。</div>';return;}
+ const ranked=[...valid].sort((a,b)=>b.change5-a.change5);
+ host.innerHTML='<div class="money-theme-note">依族群成分股近 5／20 個交易日平均報酬與上漲家數排序；數值為等權價格表現估算，不是實際法人買賣超或 ETF 資金流。資料來源：'+esc(meta?.source||"Yahoo Finance")+'。</div>'+ranked.map((g,i)=>{
+  const tone=g.change5>=0?"theme-bull":"theme-bear";
+  const leaders=(g.leaders||[]).map(s=>esc(s.ticker)+" "+(s.change5>=0?"+":"")+s.change5.toFixed(2)+"%").join("、");
+  return '<article class="money-theme-card"><div class="money-theme-head"><b>'+String(i+1).padStart(2,"0")+'｜'+esc(g.name)+'</b><span>'+g.stockCount+'/'+g.total+' 檔有效</span></div><div class="money-theme-stats"><span class="'+tone+'">5日 '+(g.change5>=0?"+":"")+g.change5.toFixed(2)+'%</span><span>20日 '+(g.change20>=0?"+":"")+g.change20.toFixed(2)+'%</span><span>族群上漲家數 '+g.breadth5.toFixed(0)+'%</span></div><div class="money-theme-watch">5日領先股：'+(leaders||"資料不足")+'</div></article>';
+ }).join("");
+}
+async function loadMoneyThemes(){
+ try{
+  const r=await fetch("/api/global/themes",{cache:"no-store"}),p=await r.json();
+  if(!r.ok||!p.ok)throw new Error(p.error||"族群行情讀取失敗");
+  renderMoneyThemes("tw",p.data?.tw,p);renderMoneyThemes("us",p.data?.us,p);
+ }catch(error){
+  for(const m of ["tw","us"]){const host=el(m+"-themes");if(host)host.innerHTML='<div class="empty-state">族群行情暫時無法取得：'+esc(error.message)+'</div>';}
+ }
 }
 async function loadGlobalNews(){
  const host=el("global-news-feed"),stamp=el("global-news-updated"),button=el("global-news-refresh");
@@ -269,8 +263,6 @@ async function loadGlobalNews(){
   const payload=await response.json();
   if(!response.ok||!payload.ok)throw new Error(payload.error||"新聞服務暫時無法使用");
   const newsHistory=mergeGlobalNewsHistory(payload.items||[]);
-  renderMoneyThemes("tw",newsHistory);
-  renderMoneyThemes("us",newsHistory);
   renderGlobalNews(newsHistory);
   if(stamp){const feeds=payload.feeds||[];const ok=feeds.filter(feed=>!feed.error).length;const failed=feeds.filter(feed=>feed.error).map(feed=>feed.source+"："+feed.error);stamp.textContent="最近 24 小時 "+newsHistory.length+" 則｜來源 "+ok+"/"+feeds.length+" 正常｜最後檢查 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})+(failed.length?"｜異常："+failed.join("；"):"");}
   if(host)host.dataset.loaded="1";
@@ -284,6 +276,7 @@ function initGlobal(){
  const cachedNews=mergeGlobalNewsHistory([]);
  if(cachedNews.length){renderGlobalNews(cachedNews);const newsHost=el("global-news-feed");if(newsHost)newsHost.dataset.loaded="1";}
  loadGlobalQuotes();
+ loadMoneyThemes();
  if(globalQuoteTimer)clearInterval(globalQuoteTimer);
  if(globalQuoteClockTimer)clearInterval(globalQuoteClockTimer);
  globalQuoteTimer=setInterval(loadGlobalQuotes,GLOBAL_QUOTE_REFRESH_MS);
