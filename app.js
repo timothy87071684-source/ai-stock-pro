@@ -243,7 +243,7 @@ async function loadGlobalNews(){
   if(!response.ok||!payload.ok)throw new Error(payload.error||"新聞服務暫時無法使用");
   const newsHistory=mergeGlobalNewsHistory(payload.items||[]);
   renderGlobalNews(newsHistory);
-  if(stamp)stamp.textContent="最近 24 小時 "+newsHistory.length+" 則｜最後檢查 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+  if(stamp){const feeds=payload.feeds||[];const ok=feeds.filter(feed=>!feed.error).length;const failed=feeds.filter(feed=>feed.error).map(feed=>feed.source+"："+feed.error);stamp.textContent="最近 24 小時 "+newsHistory.length+" 則｜來源 "+ok+"/"+feeds.length+" 正常｜最後檢查 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})+(failed.length?"｜異常："+failed.join("；"):"");}
   if(host)host.dataset.loaded="1";
  }catch(error){
   console.error("Global news error:",error);
