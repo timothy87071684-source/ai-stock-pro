@@ -202,9 +202,28 @@ async function loadGlobalQuotes(){
  }finally{globalQuoteLoading=false;}
 }
 let globalNewsTimer=null;
+const GLOBAL_NEWS_STORAGE_KEY="ai-stock-pro-global-news-v1";
+const GLOBAL_NEWS_RETENTION_MS=24*60*60*1000;
+function mergeGlobalNewsHistory(incoming){
+ const now=Date.now(),cutoff=now-GLOBAL_NEWS_RETENTION_MS;
+ let saved=[];
+ try{saved=JSON.parse(localStorage.getItem(GLOBAL_NEWS_STORAGE_KEY)||"[]");if(!Array.isArray(saved))saved=[];}catch(_){saved=[];}
+ const merged=new Map();
+ [...saved,...incoming].forEach(item=>{
+  const published=Date.parse(item.publishedAt||"");
+  if(!Number.isFinite(published)||published<cutoff||published>now+5*60*1000)return;
+  const key=String(item.link||item.title||"").toLowerCase();
+  if(!key)return;
+  const previous=merged.get(key);
+  if(!previous||(!previous.title&&item.title))merged.set(key,item);
+ });
+ const result=[...merged.values()].sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
+ try{localStorage.setItem(GLOBAL_NEWS_STORAGE_KEY,JSON.stringify(result));}catch(error){console.warn("Unable to persist 24-hour news history:",error);}
+ return result;
+}
 function renderGlobalNews(items){
  const host=el("global-news-feed");if(!host)return;
- if(!items.length){host.innerHTML='<div class="empty-state">目前沒有符合重大事件條件的快訊。系統仍會每分鐘檢查來源；沒有快訊不代表市場沒有變化。</div>';return;}
+ if(!items.length){host.innerHTML='<div class="empty-state">最近 24 小時目前沒有符合條件的重大快訊。系統仍會每分鐘檢查來源。</div>';return;}
  host.innerHTML=items.map(item=>{
   const date=item.publishedAt?new Date(item.publishedAt):null;
   const validDate=date&&!Number.isNaN(date.getTime());
@@ -222,7 +241,9 @@ async function loadGlobalNews(){
   const response=await fetch("/api/global/news",{cache:"no-store"});
   const payload=await response.json();
   if(!response.ok||!payload.ok)throw new Error(payload.error||"新聞服務暫時無法使用");
-  renderGlobalNews(payload.items||[]);
+  const newsHistory=mergeGlobalNewsHistory(payload.items||[]);
+  renderGlobalNews(newsHistory);
+  if(stamp)stamp.textContent="最近 24 小時 "+newsHistory.length+" 則｜最後檢查 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
   if(stamp)stamp.textContent="最後檢查 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
   if(host)host.dataset.loaded="1";
  }catch(error){
