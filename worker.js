@@ -70,7 +70,7 @@ export default {
               .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
               .replace(/\s+/g, " ");
             const readField = (label) => {
-              const match = textContent.match(new RegExp("(?:^|\\\\s)" + label + "\\\\s*([0-9,]+(?:\\\\.[0-9]+)?)"));
+              const match = textContent.match(new RegExp("(?:^|\\s)" + label + "\\s*([0-9,]+(?:\\.[0-9]+)?)"));
               return match ? Number(match[1].replace(/,/g, "")) : null;
             };
             const price = readField("成交");
