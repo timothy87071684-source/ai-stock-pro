@@ -152,7 +152,7 @@ async function loadGlobalQuotes(){
    const host=el("global-quote-"+item.id);if(!host)return;
    if(item.error){host.innerHTML='<span class="quote-unavailable">暫時無法取得報價</span><small class="quote-five-day">'+esc(item.error)+'</small>';return;}
    const positive=Number(item.change)>=0;
-   const change=item.change==null?"—":(positive?"+":"")+formatGlobalNumber(item.change);
+   const change=item.change==null?"—":(item.id==="twdneer"?"月變動 ":"")+(positive?"+":"")+formatGlobalNumber(item.change);
    const pct=item.changePercent==null?"—":(positive?"+":"")+Number(item.changePercent).toFixed(2)+"%";
    const subline=item.id==="tw"?(item.marketState==="REGULAR"?"證交所盤中行情 · "+(item.dataDate||"日期未提供")+" "+(item.marketTime||""):"證交所官方收盤 · "+(item.dataDate||"日期未提供")):item.id==="twdneer"?(item.source||"BIS NEER")+" · "+(item.dataDate||"日期未提供")+" · 月頻指數（2020=100，非即時匯率）":(item.marketTimeISO?"資料時間 "+new Date(item.marketTimeISO).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})+" · "+({REGULAR:"交易中",PRE:"盤前",POST:"盤後",CLOSED:"已收盤"}[item.marketState]||"時間狀態未知"):"資料時間未提供");
    host.innerHTML='<strong>'+formatGlobalNumber(item.price)+'</strong><span class="'+(positive?"quote-up":"quote-down")+'">'+change+' ('+pct+')<small class="quote-five-day">'+esc(subline)+'</small></span>';
