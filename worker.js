@@ -110,25 +110,27 @@ export default {
                 lastStatus = response.status;
               } catch (_) { lastStatus = 0; }
             }
-            // BIS API 故障時，改由 FRED 下載同一條 BIS 廣義 NEER 序列（NBTWBIS），不是改用美元兌台幣。
+            // FRED 的免金鑰 CSV 下載可能遭拒；改讀可公開瀏覽的系列資料表頁面。
+            let fredHtml = false;
             if (!csv) {
               try {
-                const fallback = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=NBTWBIS", {
-                  headers: { "accept": "text/csv,text/plain", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
+                const fallback = await fetch("https://fred.stlouisfed.org/data/NBTWBIS", {
+                  headers: { "accept": "text/html,application/xhtml+xml", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36", "referer": "https://fred.stlouisfed.org/" },
                   cf: { cacheTtl: 3600, cacheEverything: true }
                 });
                 if (fallback.ok) {
                   csv = await fallback.text();
                   dataSource = "FRED（轉載 BIS）";
+                  fredHtml = true;
                 } else {
                   lastStatus = fallback.status;
                 }
               } catch (_) { lastStatus = 0; }
             }
-            if (!csv) throw new Error("BIS API 與 FRED 備援皆無法取得資料（最後狀態 " + (lastStatus || "連線失敗") + "）");
-            const lines = csv.trim().split(/\\r?\\n/).filter(line => line.trim());
+            if (!csv) throw new Error("BIS API 與 FRED 資料頁皆無法取得資料（最後狀態 " + (lastStatus || "連線失敗") + "）");
             let observations = [];
             if (dataSource === "BIS") {
+              const lines = csv.trim().split(/\\r?\\n/).filter(line => line.trim());
               const headerLineIndex = lines.findIndex(line => line.includes("TIME_PERIOD") && line.includes("OBS_VALUE"));
               if (headerLineIndex < 0 || lines.length <= headerLineIndex + 1) throw new Error("BIS 回傳格式未包含 TIME_PERIOD／OBS_VALUE 欄位");
               const headers = lines[headerLineIndex].split(",").map(value => value.replace(/^"|"$/g, ""));
@@ -139,11 +141,17 @@ export default {
                 const values = line.split(",").map(value => value.replace(/^"|"$/g, ""));
                 return { date: values[timeIndex], value: Number(values[valueIndex]) };
               });
-            } else {
-              observations = lines.slice(1).map(line => {
-                const values = line.split(",");
-                return { date: values[0], value: Number(values[1]) };
-              });
+            } else if (fredHtml) {
+              const plain = csv
+                .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+                .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+                .replace(/<[^>]*>/g, " ")
+                .replace(/&nbsp;|&#160;/g, " ")
+                .replace(/&amp;/g, "&")
+                .replace(/\\s+/g, " ");
+              const pattern = /(?:^|\\s)(\\d{4}-\\d{2}-\\d{2})\\s+(\\d+(?:\\.\\d+)?)(?=\\s|$)/g;
+              let match;
+              while ((match = pattern.exec(plain)) !== null) observations.push({ date: match[1], value: Number(match[2]) });
             }
             observations = observations.filter(point => /^\\d{4}-\\d{2}(?:-\\d{2})?$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
               .map(point => ({ ...point, date: point.date.slice(0, 7) }))
