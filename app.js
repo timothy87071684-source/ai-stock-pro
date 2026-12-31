@@ -157,7 +157,7 @@ async function loadGlobalQuotes(){
    const subline=item.id==="tw"?(item.marketState==="REGULAR"?"證交所盤中行情 · "+(item.dataDate||"日期未提供")+" "+(item.marketTime||""):"證交所官方收盤 · "+(item.dataDate||"日期未提供")):item.id==="twdneer"?(item.source||"BIS NEER")+" · "+(item.dataDate||"日期未提供")+" · 月頻（非即時）":(item.marketTimeISO?"資料時間 "+new Date(item.marketTimeISO).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})+" · "+({REGULAR:"交易中",PRE:"盤前",POST:"盤後",CLOSED:"已收盤"}[item.marketState]||"時間狀態未知"):"資料時間未提供");
    host.innerHTML='<strong>'+formatGlobalNumber(item.price)+'</strong><span class="'+(positive?"quote-up":"quote-down")+'">'+change+' ('+pct+')<small class="quote-five-day">'+esc(subline)+'</small></span>';
   });
-  if(status)status.textContent="美股／VIX：Yahoo Finance（延遲或最近交易日資料） · 台股：證交所官方行情 · 台幣 NEER：BIS／FRED 備援月頻資料 · 本頁為分市場最近可用資料，非同步即時報價 · 檢查時間 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW");
+  if(status)status.textContent="美股／VIX：Yahoo Finance（延遲或最近交易日資料） · 台股：證交所官方行情 · 台幣 NEER：BIS／FRED 公開資料頁備援（月頻） · 本頁為分市場最近可用資料，非同步即時報價 · 檢查時間 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW");
  }catch(error){
   console.error("Global market data error:",error);
   if(status)status.textContent="全球行情暫時無法取得，請稍後重新整理頁面";
