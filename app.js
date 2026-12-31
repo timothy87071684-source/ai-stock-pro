@@ -95,15 +95,36 @@ function draw(m,bars){
  new ResizeObserver(()=>{price.applyOptions({width:root.clientWidth});rsi.applyOptions({width:rr.clientWidth})}).observe(root);
  charts[m]={price,rsi,candle};price.timeScale().fitContent();rsi.timeScale().fitContent();
 }
+function renderRanking(m,payload){
+ const host=el(m+"-ranking");if(!host)return;
+ const rows=payload.data||[];
+ if(!rows.length){host.innerHTML='<div class="empty-state">目前可用行情不足，暫時無法產生可靠名單。</div>';return;}
+ host.innerHTML='<div class="ranking-note">依近期價格動能與成交量相對變化排序｜有效 '+payload.validCount+'/'+payload.universeCount+' 檔｜資料來源 '+esc(payload.source)+'。不含即時法人籌碼與完整財報估值，屬量價觀察名單，不保證未來表現。</div>'+rows.map((x,i)=>{
+  const sign=v=>(v>=0?"+":"")+v.toFixed(2)+"%";
+  const tone=x.change5>=0?"rank-score":"rank-loss";
+  return '<article class="ranking-row"><span class="rank">'+String(i+1).padStart(2,"0")+'</span><div class="rank-name"><b>'+esc(x.name)+'</b><small>'+esc(x.ticker)+'｜成交量／20日均量 '+(x.volumeRatio==null?"—":x.volumeRatio.toFixed(2)+"倍")+'</small></div><div class="'+tone+'"><b>'+sign(x.change5)+'</b><small>5日</small></div><div class="ranking-returns"><span>1日 '+sign(x.change1)+'</span><span>20日 '+sign(x.change20)+'</span></div></article>';
+ }).join("");
+}
+async function loadRanking(m){
+ const host=el(m+"-ranking"),period=el(m+"-period")?.value||"week";
+ if(host)host.innerHTML='<div class="empty-state">正在分析近期行情與成交量…</div>';
+ try{
+  const response=await fetch("/api/screener?market="+encodeURIComponent(m)+"&period="+encodeURIComponent(period),{cache:"no-store"});
+  const payload=await response.json();if(!response.ok||!payload.ok)throw new Error(payload.error||"篩選服務暫時無法使用");
+  renderRanking(m,payload);
+ }catch(error){if(host)host.innerHTML='<div class="empty-state">觀察名單暫時無法載入：'+esc(error.message)+'</div>';}
+}
 function init(m){
  let input=el(m+"-symbol");stockShell(m,input.value.trim());
- el(m+"-ranking").innerHTML='<div class="empty-state">真實行情、財報及籌碼資料接通並完成品質檢查後，才會產生日／週／中期觀察名單。</div>';
- el(m+"-themes").innerHTML='<div class="empty-state">正在整理最近 24 小時市場題材…</div>';
+ loadRanking(m);
+ el(m+"-period").addEventListener("change",()=>loadRanking(m));
+ el(m+"-themes").innerHTML='<div class="empty-state">正在整理近期市場題材…</div>';
  el(m+"-search").addEventListener("click",()=>stockShell(m,input.value.trim()||"—"));
  input.addEventListener("keydown",event=>{if(event.key==="Enter")stockShell(m,input.value.trim()||"—")});
  document.querySelectorAll("#"+m+" [data-symbol]").forEach(b=>b.addEventListener("click",()=>{input.value=b.dataset.symbol;stockShell(m,b.dataset.symbol)}));
  document.querySelectorAll("#"+m+" [data-interval]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("#"+m+" [data-interval]").forEach(x=>x.classList.remove("active"));b.classList.add("active");loadBars(m,input.value.trim(),b.dataset.interval)}));
 }
+
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));b.classList.add("active");el(b.dataset.tab).classList.add("active")}));
 
 function formatGlobalNumber(value){
