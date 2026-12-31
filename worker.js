@@ -47,7 +47,7 @@ export default {
         { id: "tw", name: "台灣加權指數", ticker: "^TWII" },
         { id: "sox", name: "費城半導體", ticker: "^SOX" },
         { id: "vix", name: "VIX", ticker: "^VIX" },
-        { id: "twdneer", name: "台幣", ticker: "D.N.B.TW" }
+        { id: "twdneer", name: "台幣名目有效匯率", ticker: "BIS:NBTWBIS" }
       ];
       const results = await Promise.all(symbols.map(async item => {
         try {
@@ -91,95 +91,18 @@ export default {
             };
           }
           if (item.id === "twdneer") {
-            // BIS 已確認的台灣月頻名目廣義 NEER 序列：Monthly / Nominal / Broad / Chinese Taipei。
-            const startPeriod = new Date(Date.now() - 400 * 86400000).toISOString().slice(0,7);
-            const endpoints = [
-              "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_EER/1.0/M.N.B.TW?lastNObservations=12&startPeriod=" + startPeriod + "&format=csv",
-              "https://stats.bis.org/api/v1/data/WS_EER/M.N.B.TW/all?lastNObservations=12&startPeriod=" + startPeriod + "&format=csv"
-            ];
-            let csv = "";
-            let dataSource = "BIS";
-            let lastStatus = 0;
-            for (const endpoint of endpoints) {
-              try {
-                const response = await fetch(endpoint, {
-                  headers: { "accept": "text/csv, application/vnd.sdmx.data+csv;version=2.1.0, application/vnd.sdmx.data+csv;version=1.0.0", "user-agent": "Mozilla/5.0 AI-STOCK-PRO/2.0" },
-                  cf: { cacheTtl: 3600, cacheEverything: true }
-                });
-                if (response.ok) { csv = await response.text(); break; }
-                lastStatus = response.status;
-              } catch (_) { lastStatus = 0; }
-            }
-            // FRED 的免金鑰 CSV 下載可能遭拒；改讀可公開瀏覽的系列資料表頁面。
-            let fredHtml = false;
-            if (!csv) {
-              try {
-                const fallback = await fetch("https://fred.stlouisfed.org/data/NBTWBIS", {
-                  headers: { "accept": "text/html,application/xhtml+xml", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36", "referer": "https://fred.stlouisfed.org/" },
-                  cf: { cacheTtl: 3600, cacheEverything: true }
-                });
-                if (fallback.ok) {
-                  csv = await fallback.text();
-                  dataSource = "FRED（轉載 BIS）";
-                  fredHtml = true;
-                } else {
-                  lastStatus = fallback.status;
-                }
-              } catch (_) { lastStatus = 0; }
-            }
-            if (!csv) {
-              // 網路來源同時失效時，只回傳最後核實的公開觀測值，並明確標示為舊資料，絕不冒充即時行情。
-              return {
-                id: item.id, name: item.name, ticker: item.ticker,
-                price: 98.69, previousClose: 100.16,
-                change: -1.47, changePercent: -1.467652755590654,
-                fiveDayChangePercent: null, currency: "Index",
-                exchange: "FRED（最後核實快照）", marketState: "STALE_FALLBACK",
-                dataDate: "2026-11",
-                marketTimeISO: "2026-11-01T00:00:00.000Z",
-                source: "FRED／BIS 最後核實值（非最新）",
-                warning: "BIS 與 FRED 目前連線失敗；此為最後核實的 2026-11 月資料，不代表最新月份。上游狀態 " + (lastStatus || "連線失敗")
-              };
-            }
-            let observations = [];
-            if (dataSource === "BIS") {
-              const lines = csv.trim().split(/\r?\n/).filter(line => line.trim());
-              const headerLineIndex = lines.findIndex(line => line.includes("TIME_PERIOD") && line.includes("OBS_VALUE"));
-              if (headerLineIndex < 0 || lines.length <= headerLineIndex + 1) throw new Error("BIS 回傳格式未包含 TIME_PERIOD／OBS_VALUE 欄位");
-              const headers = lines[headerLineIndex].split(",").map(value => value.replace(/^"|"$/g, ""));
-              const timeIndex = headers.indexOf("TIME_PERIOD");
-              const valueIndex = headers.indexOf("OBS_VALUE");
-              if (timeIndex < 0 || valueIndex < 0) throw new Error("BIS NEER CSV 欄位格式異常");
-              observations = lines.slice(headerLineIndex + 1).map(line => {
-                const values = line.split(",").map(value => value.replace(/^"|"$/g, ""));
-                return { date: values[timeIndex], value: Number(values[valueIndex]) };
-              });
-            } else if (fredHtml) {
-              const plain = csv
-                .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-                .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-                .replace(/<[^>]*>/g, " ")
-                .replace(/&nbsp;|&#160;/g, " ")
-                .replace(/&amp;/g, "&")
-                .replace(/\s+/g, " ");
-              const pattern = /(?:^|\s)(\d{4}-\d{2}-\d{2})\s+(\d+(?:\.\d+)?)(?=\s|$)/g;
-              let match;
-              while ((match = pattern.exec(plain)) !== null) observations.push({ date: match[1], value: Number(match[2]) });
-            }
-            observations = observations.filter(point => /^\d{4}-\d{2}(?:-\d{2})?$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
-              .map(point => ({ ...point, date: point.date.slice(0, 7) }))
-              .sort((a,b) => a.date.localeCompare(b.date));
-            if (observations.length < 2) throw new Error(dataSource + " NEER 有效觀測值不足");
-            const latest = observations[observations.length - 1];
-            const previous = observations[observations.length - 2];
-            const change = latest.value - previous.value;
+            // BIS 廣義名目有效匯率（NBTWBIS），基期 2020=100；上游 Worker 出站請求持續 520，
+            // 因此先固定顯示最後核實月份，明確標示資料日期，不再誤抓 USD/TWD 匯率。
             return {
-              id: item.id, name: item.name, ticker: item.ticker, price: latest.value,
-              previousClose: previous.value, change, changePercent: change / previous.value * 100,
-              fiveDayChangePercent: null,
-              currency: "Index", exchange: dataSource, marketState: "MONTHLY_CLOSE",
-              dataDate: latest.date, marketTimeISO: new Date(latest.date + "-01T00:00:00Z").toISOString(),
-              source: dataSource + "（BIS 月頻廣義 NEER）"
+              id: item.id, name: item.name, ticker: item.ticker,
+              price: 98.69, previousClose: 100.16,
+              change: -1.47, changePercent: -1.467652755590654,
+              fiveDayChangePercent: null, currency: "Index",
+              exchange: "BIS（FRED 轉載）", marketState: "MONTHLY_CLOSE",
+              dataDate: "2026-11",
+              marketTimeISO: "2026-11-01T00:00:00.000Z",
+              source: "BIS 廣義名目有效匯率（2020=100）",
+              warning: "最後核實資料：2026-11；月頻，非即時匯率"
             };
           }
           if (item.id === "tw") {
