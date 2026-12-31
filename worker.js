@@ -192,6 +192,52 @@ export default {
       return json({ ok: true, source: "Yahoo Finance／臺灣證券交易所 OpenAPI／BIS NEER", fetchedAt: new Date().toISOString(), delayed: true, data: results });
     }
 
+    if (url.pathname === "/api/screener") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const market = url.searchParams.get("market") === "us" ? "us" : "tw";
+      const period = ["day","week","month"].includes(url.searchParams.get("period")) ? url.searchParams.get("period") : "week";
+      const universe = {
+        tw: [
+          ["2330.TW","台積電"],["2454.TW","聯發科"],["2317.TW","鴻海"],["2382.TW","廣達"],["3231.TW","緯創"],
+          ["6669.TW","緯穎"],["2308.TW","台達電"],["3017.TW","奇鋐"],["3324.TW","雙鴻"],["3653.TW","健策"],
+          ["2449.TW","京元電子"],["3711.TW","日月光投控"],["6239.TW","力成"],["2345.TW","智邦"],["6442.TW","光聖"],
+          ["4979.TWO","華星光"],["3081.TWO","聯亞"],["2408.TW","南亞科"],["2344.TW","華邦電"],["8299.TW","群聯"],
+          ["2881.TW","富邦金"],["2882.TW","國泰金"],["2891.TW","中信金"],["2886.TW","兆豐金"],["1519.TW","華城"],
+          ["1503.TW","士電"],["1513.TW","中興電"],["2603.TW","長榮"],["2618.TW","長榮航"],["3037.TW","欣興"]
+        ],
+        us: [
+          ["NVDA","NVIDIA"],["AVGO","Broadcom"],["AMD","AMD"],["TSM","台積電 ADR"],["MSFT","Microsoft"],
+          ["GOOGL","Alphabet"],["AMZN","Amazon"],["META","Meta"],["VRT","Vertiv"],["ANET","Arista Networks"],
+          ["MRVL","Marvell"],["PLTR","Palantir"],["ORCL","Oracle"],["MU","Micron"],["AMAT","Applied Materials"],
+          ["LRCX","Lam Research"],["JPM","JPMorgan"],["GS","Goldman Sachs"],["LLY","Eli Lilly"],["CEG","Constellation Energy"],
+          ["GEV","GE Vernova"],["ETN","Eaton"],["XOM","Exxon Mobil"],["NFLX","Netflix"],["COST","Costco"],
+          ["CRWD","CrowdStrike"],["PANW","Palo Alto Networks"],["APP","AppLovin"],["UBER","Uber"],["WMT","Walmart"]
+        ]
+      };
+      const results = await Promise.all(universe[market].map(async ([ticker,name]) => {
+        try {
+          const endpoint = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ticker));
+          endpoint.search = "range=6mo&interval=1d";
+          const response = await fetch(endpoint, {headers:{"accept":"application/json","user-agent":"Mozilla/5.0 AI-STOCK-PRO/2.0"},cf:{cacheTtl:300,cacheEverything:true}});
+          if (!response.ok) throw new Error("Yahoo HTTP " + response.status);
+          const payload = await response.json(), result = payload?.chart?.result?.[0];
+          const timestamps=result?.timestamp||[], closes=result?.indicators?.quote?.[0]?.close||[], volumes=result?.indicators?.quote?.[0]?.volume||[];
+          const rows=timestamps.map((time,i)=>({time,close:Number(closes[i]),volume:Number(volumes[i])})).filter(x=>Number.isFinite(x.close)&&x.close>0).sort((a,b)=>a.time-b.time);
+          if(rows.length<22)throw new Error("日線資料不足");
+          const last=rows[rows.length-1], ret=n=>(last.close/rows[rows.length-1-n].close-1)*100;
+          const avgVol=rows.slice(-21,-1).reduce((s,x)=>s+(Number.isFinite(x.volume)?x.volume:0),0)/20;
+          const volumeRatio=avgVol>0&&Number.isFinite(last.volume)?last.volume/avgVol:null;
+          return {ticker,name,price:last.close,change1:ret(1),change5:ret(5),change20:ret(20),volumeRatio};
+        } catch(error) { return {ticker,name,error:error.message}; }
+      }));
+      const valid=results.filter(x=>Number.isFinite(x.change1)&&Number.isFinite(x.change5)&&Number.isFinite(x.change20));
+      const score=x=>period==="day" ? x.change1*0.55+x.change5*0.3+x.change20*0.15+(x.volumeRatio==null?0:Math.min(x.volumeRatio,3)*0.5)
+        : period==="month" ? x.change20*0.65+x.change5*0.2+x.change1*0.15+(x.volumeRatio==null?0:Math.min(x.volumeRatio,3)*0.5)
+        : x.change5*0.55+x.change20*0.3+x.change1*0.15+(x.volumeRatio==null?0:Math.min(x.volumeRatio,3)*0.5);
+      const ranked=valid.map(x=>({...x,score:score(x)})).sort((a,b)=>b.score-a.score).slice(0,10);
+      return json({ok:true,market,period,fetchedAt:new Date().toISOString(),source:"Yahoo Finance 日線行情",method:"依近期價格動能與成交量相對變化排序；非基本面或法人籌碼完整評分",universeCount:universe[market].length,validCount:valid.length,data:ranked,errors:results.filter(x=>x.error).length});
+    }
+
     if (url.pathname === "/api/global/themes") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const groups = {
