@@ -162,3 +162,22 @@ tv-advanced-chart{display:block;width:100%;height:100%;min-height:460px}
 .event-footnote{margin-top:14px;padding:12px 2px 0}
 @media(min-width:1000px){.live-news-item{padding-top:19px;padding-bottom:17px}.news-title-zh{font-size:16px!important}}
 @media(max-width:600px){.event-heading{align-items:flex-start}.news-controls{width:100%;justify-content:space-between}.live-news-item{padding:14px 10px 14px 13px}.news-title-zh{font-size:14px!important}.live-news-meta time{margin-left:0}}
+
+/* Global market strategy analysis */
+.analysis-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.analysis-kpis>div,.analysis-card{background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:13px}
+.analysis-kpis small{display:block;color:var(--muted);font-size:11px;margin-bottom:6px}
+.analysis-kpis strong{font-size:18px;font-variant-numeric:tabular-nums}
+.analysis-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.analysis-card h3{font-size:13px;margin:0 0 10px;color:var(--text)}
+.analysis-signal{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:11px;line-height:1.6}
+.analysis-signal:last-child{border-bottom:0}
+.analysis-signal span{color:var(--muted);flex:0 0 38%}
+.analysis-signal b{font-weight:600;text-align:right}
+.signal-positive{color:var(--green)}.signal-negative{color:var(--red)}.signal-neutral{color:var(--muted)}
+.analysis-recommendation{font-size:13px;line-height:1.8;color:var(--text);font-weight:600}
+.analysis-card p{font-size:11px;line-height:1.8;color:#b9c8da;margin:8px 0}
+.analysis-card small,.analysis-footnote{font-size:10px;line-height:1.8;color:var(--muted)}
+.analysis-signal-card{margin-bottom:10px}
+.analysis-footnote{padding:10px 2px 0}
+@media(max-width:650px){.analysis-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.analysis-kpis>div{padding:9px}.analysis-kpis strong{font-size:15px}.analysis-columns{grid-template-columns:1fr}.analysis-signal{gap:8px}.analysis-signal span{flex-basis:34%}}
