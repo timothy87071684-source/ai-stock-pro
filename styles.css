@@ -245,3 +245,16 @@ body{font-size:15px;line-height:1.65}
 .news-impact-details p{flex-basis:100%;margin:2px 0}
 .news-impact-details small{color:var(--muted)}
 @media(max-width:640px){.news-impact-details{font-size:13px;gap:6px}.news-analysis summary{font-size:13px}}
+
+.money-theme-note{font-size:12px;line-height:1.65;color:var(--muted);padding:0 0 12px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.money-theme-card{padding:12px 0;border-bottom:1px solid var(--line)}
+.money-theme-card:last-child{border-bottom:0}
+.money-theme-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.money-theme-head b{font-size:15px;line-height:1.5}
+.money-theme-head>span{font-size:12px;color:var(--muted);white-space:nowrap}
+.money-theme-stats{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;font-size:12px;color:var(--muted)}
+.theme-bull{color:var(--green)}.theme-bear{color:var(--red)}
+.money-theme-card p{font-size:13px;line-height:1.7;color:#c2cfde;margin:6px 0}
+.money-theme-watch{font-size:12px;color:#d5e0ed;line-height:1.7}
+.money-theme-link{display:block;font-size:12px;line-height:1.6;color:var(--blue);margin-top:7px;text-decoration:none}
+.money-theme-link:hover{text-decoration:underline}
