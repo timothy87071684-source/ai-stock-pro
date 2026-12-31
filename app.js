@@ -105,7 +105,7 @@ function renderDiagnosis(m,payload){
  const card=(kind,title,scoreText,desc,body)=>'<section class="diagnosis-card"><div class="diagnosis-card-head"><div><small>'+kind+'</small><h3>'+title+'</h3></div><b class="diagnosis-score">'+scoreText+'</b></div><p>'+desc+'</p><div class="diagnosis-metrics">'+body+'</div></section>';
  const techBody=metric("收盤價",t.price)+metric("MA5 / MA20",t.ma5+" / "+t.ma20)+metric("MA60",t.ma60)+metric("RSI(14)",t.rsi14)+metric("MACD",t.macd)+metric("成交量／20日均量",t.volumeRatio==null?"—":t.volumeRatio+" 倍")+metric("近 5 日報酬",t.change5==null?"—":t.change5+"%")+metric("近 20 日報酬",t.change20==null?"—":t.change20+"%");
  const fundamentalBody=metric("本益比",f.pe)+metric("股價淨值比",f.pb)+metric("殖利率",f.dividendYield)+metric("營收年增率",f.revenueYoY)+metric("EPS／獲利趨勢",f.epsTrend);
- const chipsBody=metric("外資近 5 日",c.foreign5)+metric("投信近 5 日",c.trust5)+metric("自營商近 5 日",c.dealer5)+metric("融資變化",c.margin)+metric("融券變化",c.short);
+ const chipsBody=metric("外資最近交易日",c.foreign5)+metric("投信最近交易日",c.trust5)+metric("自營商最近交易日",c.dealer5)+metric("融資變化",c.margin)+metric("融券變化",c.short);
  host.innerHTML='<div class="diagnosis-overview"><b>個股健診摘要</b><span>資料時間 '+esc(payload.fetchedAt||"—")+'</span></div><div class="diagnosis-grid">'+
  card("01 FUNDAMENTAL","基本面",score(f.score),f.summary||"財報與估值資料尚未接入；此區不以推估值代替正式數據。",fundamentalBody)+
  card("02 CHIP FLOW","籌碼面",score(c.score),c.summary||"法人買賣超、融資融券資料尚未取得；不以成交量假稱法人流向。",chipsBody)+
