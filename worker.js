@@ -130,7 +130,7 @@ export default {
             if (!csv) throw new Error("BIS API 與 FRED 資料頁皆無法取得資料（最後狀態 " + (lastStatus || "連線失敗") + "）");
             let observations = [];
             if (dataSource === "BIS") {
-              const lines = csv.trim().split(/\\r?\\n/).filter(line => line.trim());
+              const lines = csv.trim().split(/\r?\n/).filter(line => line.trim());
               const headerLineIndex = lines.findIndex(line => line.includes("TIME_PERIOD") && line.includes("OBS_VALUE"));
               if (headerLineIndex < 0 || lines.length <= headerLineIndex + 1) throw new Error("BIS 回傳格式未包含 TIME_PERIOD／OBS_VALUE 欄位");
               const headers = lines[headerLineIndex].split(",").map(value => value.replace(/^"|"$/g, ""));
@@ -143,17 +143,17 @@ export default {
               });
             } else if (fredHtml) {
               const plain = csv
-                .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-                .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+                .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+                .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
                 .replace(/<[^>]*>/g, " ")
                 .replace(/&nbsp;|&#160;/g, " ")
                 .replace(/&amp;/g, "&")
-                .replace(/\\s+/g, " ");
-              const pattern = /(?:^|\\s)(\\d{4}-\\d{2}-\\d{2})\\s+(\\d+(?:\\.\\d+)?)(?=\\s|$)/g;
+                .replace(/\s+/g, " ");
+              const pattern = /(?:^|\s)(\d{4}-\d{2}-\d{2})\s+(\d+(?:\.\d+)?)(?=\s|$)/g;
               let match;
               while ((match = pattern.exec(plain)) !== null) observations.push({ date: match[1], value: Number(match[2]) });
             }
-            observations = observations.filter(point => /^\\d{4}-\\d{2}(?:-\\d{2})?$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
+            observations = observations.filter(point => /^\d{4}-\d{2}(?:-\d{2})?$/.test(point.date) && Number.isFinite(point.value) && point.value > 0)
               .map(point => ({ ...point, date: point.date.slice(0, 7) }))
               .sort((a,b) => a.date.localeCompare(b.date));
             if (observations.length < 2) throw new Error(dataSource + " NEER 有效觀測值不足");
