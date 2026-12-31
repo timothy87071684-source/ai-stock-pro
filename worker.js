@@ -60,19 +60,24 @@ export default {
             if (!page.ok) throw new Error("Yahoo 期貨總覽回應 " + page.status);
             const html = await page.text();
             const textContent = html
-              .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-              .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+              .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+              .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
               .replace(/<[^>]*>/g, " ")
               .replace(/&nbsp;|&#160;/g, " ")
               .replace(/&amp;/g, "&")
               .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-              .replace(/&#x([\\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-              .replace(/&#(\\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-              .replace(/\\s+/g, " ");
-            // 總覽頁會將代碼、成交價、漲跌、漲跌幅分別放在不同 DOM 節點，
-            // 移除標籤後可用相鄰文字穩定擷取，不依賴不存在的 <tr>。
-            const matches = [...textContent.matchAll(/WTX&\\s*([\\d,]+(?:\\.\\d+)?)\\s+([+-]?[\\d,]+(?:\\.\\d+)?)\\s+([+-]?[\\d,.]+)\\s*%/g)];
-            if (!matches.length) throw new Error("Yahoo 期貨總覽頁面未包含可解析的 WTX& 成交價／漲跌／漲跌幅");
+              .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+              .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+              .replace(/\s+/g, " ");
+            // WTX& 後依序為買價、賣價、成交價、漲跌、漲跌幅；前兩欄可能為「-」。
+            const matches = [...textContent.matchAll(
+              /WTX&\s+(?:-|[\d,]+(?:\.\d+)?)\s+(?:-|[\d,]+(?:\.\d+)?)\s+([\d,]+(?:\.\d+)?)\s+([+-]?[\d,]+(?:\.\d+)?)\s+([+-]?[\d,.]+)\s*%/g
+            )];
+            if (!matches.length) {
+              const tickerIndex = textContent.lastIndexOf("WTX&");
+              const excerpt = tickerIndex >= 0 ? textContent.slice(tickerIndex, tickerIndex + 180) : textContent.slice(0, 180);
+              throw new Error("Yahoo 頁面找到 WTX& 但無法解析報價欄位：" + excerpt);
+            }
             const match = matches[matches.length - 1];
             const price = Number(match[1].replace(/,/g, ""));
             const change = Number(match[2].replace(/,/g, ""));
