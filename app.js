@@ -100,7 +100,7 @@ function renderDiagnosis(m,payload){
  const host=el(m+"-diagnosis");if(!host)return;
  if(!payload||!payload.ok){host.innerHTML='<div class="diagnosis-loading">健診資料暫時無法取得：'+esc(payload?.error||"請稍後重試")+'</div>';return;}
  const f=payload.fundamental||{},c=payload.chips||{},t=payload.technical||{};
- const score=v=>Number.isFinite(Number(v))?Math.round(Number(v))+" / 100":"待取得";
+ const score=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v))?Math.round(Number(v))+" / 100":"尚未評分";
  const metric=(label,value)=>'<div class="diagnosis-metric"><span>'+label+'</span><b>'+esc(value==null?"—":value)+'</b></div>';
  const card=(kind,title,scoreText,desc,body)=>'<section class="diagnosis-card"><div class="diagnosis-card-head"><div><small>'+kind+'</small><h3>'+title+'</h3></div><b class="diagnosis-score">'+scoreText+'</b></div><p>'+desc+'</p><div class="diagnosis-metrics">'+body+'</div></section>';
  const techBody=metric("收盤價",t.price)+metric("MA5 / MA20",t.ma5+" / "+t.ma20)+metric("MA60",t.ma60)+metric("RSI(14)",t.rsi14)+metric("MACD",t.macd)+metric("成交量／20日均量",t.volumeRatio==null?"—":t.volumeRatio+" 倍")+metric("近 5 日報酬",t.change5==null?"—":t.change5+"%")+metric("近 20 日報酬",t.change20==null?"—":t.change20+"%");
