@@ -198,9 +198,14 @@ export default {
         { name: "CNBC 頭條", category: "全球重大事件", url: "https://www.cnbc.com/id/100003114/device/rss/rss.html" },
         { name: "CNBC 市場", category: "美股／總經", url: "https://www.cnbc.com/id/10000664/device/rss/rss.html" },
         { name: "CNBC 科技", category: "AI／半導體", url: "https://www.cnbc.com/id/19854910/device/rss/rss.html" },
-        { name: "CNBC 世界新聞", category: "國際重大事件", url: "https://www.cnbc.com/id/100727362/device/rss/rss.html" }
+        { name: "CNBC 世界新聞", category: "國際重大事件", url: "https://www.cnbc.com/id/100727362/device/rss/rss.html" },
+        { name: "BBC 商業", category: "全球市場／總經", url: "https://feeds.bbci.co.uk/news/business/rss.xml" },
+        { name: "BBC 國際", category: "國際重大事件", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+        { name: "Bloomberg 市場", category: "全球市場／總經", url: "https://feeds.bloomberg.com/markets/news.rss" },
+        { name: "MarketWatch 頭條", category: "美股／總經", url: "https://feeds.content.dowjones.io/public/rss/mw_topstories" }
       ];
-      const urgent = /(breaking|developing|urgent|flash|突發|快訊|緊急|重大|重磅|戰爭|衝突|攻擊|制裁|關稅|tariff|sanction|war\\b|strike|attack|invasion|ceasefire|地震|海嘯|颱風|災害|停火|封鎖|crash|market rout|selloff|sell-off|trading halt|trading suspended|circuit breaker|熔斷|暴跌|崩盤|暴漲|熔斷|Fed|Federal Reserve|rate cut|rate hike|interest rate|降息|升息|緊急降息|緊急升息|emergency meeting|default|bank failure|bankruptcy|破產|倒閉|違約|財報預警|profit warning|重大併購|acquisition|merger|resigns|resignation|辭職|逮捕|arrested|election result|選舉結果)/i;
+      const urgent = /(breaking|developing|urgent|flash|突發|快訊|緊急|重大|重磅|戰爭|衝突|攻擊|制裁|關稅|tariff|sanction|war\\b|strike|attack|invasion|ceasefire|地震|海嘯|颱風|災害|停火|封鎖|crash|market rout|selloff|sell-off|trading halt|trading suspended|circuit breaker|熔斷|暴跌|崩盤|暴漲|Fed|Federal Reserve|rate cut|rate hike|interest rate|降息|升息|emergency meeting|default|bank failure|bankruptcy|破產|倒閉|違約|profit warning|acquisition|merger|resigns|resignation|逮捕|arrested|election result|選舉結果)/i;
+      const marketRelevant = /(stock|stocks|market|markets|nasdaq|s\\&p|dow|futures|bond|yield|treasury|fed|federal reserve|interest rate|inflation|economy|economic|gdp|jobs report|unemployment|earnings|revenue|profit|semiconductor|chip|artificial intelligence|\\bai\\b|oil|crude|gold|dollar|yen|yuan|tariff|trade|central bank|equity|bitcoin|crypto|股市|市場|期貨|債券|殖利率|聯準會|利率|通膨|經濟|GDP|就業|財報|營收|獲利|半導體|晶片|人工智慧|原油|黃金|美元|日圓|人民幣|關稅|貿易|央行|比特幣)/i;
       const decode = value => value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
         .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
@@ -221,7 +226,12 @@ export default {
           }
           const publishedAt = tag(body, "pubDate") || tag(body, "published") || tag(body, "updated");
           return { title, link, publishedAt, source, category };
-        }).filter(item => item.title && /^https?:\/\//i.test(item.link) && urgent.test(item.title));
+        }).filter(item => {
+          if (!item.title || !/^https?:\\/\\//i.test(item.link)) return false;
+          return category.includes("市場") || category.includes("總經") || category.includes("半導體")
+            ? marketRelevant.test(item.title) || urgent.test(item.title)
+            : urgent.test(item.title);
+        });
       };
       const settled = await Promise.all(sources.map(async source => {
         try {
@@ -241,12 +251,15 @@ export default {
         }
       }));
       const seen = new Set();
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
       const rawItems = settled.flatMap(result => result.items).filter(item => {
+        const published = Date.parse(item.publishedAt || "");
+        if (!Number.isFinite(published) || published < cutoff || published > Date.now() + 5 * 60 * 1000) return false;
         const key = item.title.toLowerCase();
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
-      }).sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0)).slice(0, 20);
+      }).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, 80);
       const translateTitle = async title => {
         if (/[\u3400-\u9fff]/.test(title)) return title;
         try {
@@ -276,7 +289,9 @@ export default {
         source: "CNBC RSS（繁體中文翻譯與關鍵字情緒初判）",
         fetchedAt: new Date().toISOString(),
         items,
-        feeds: settled.map(({source,count,error}) => ({source,count,error}))
+        feeds: settled.map(({source,count,error}) => ({source,count,error})),
+        windowHours: 24,
+        returnedCount: items.length
       });
     }
 
