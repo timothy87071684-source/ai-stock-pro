@@ -47,7 +47,7 @@ export default {
         { id: "tw", name: "台灣加權指數", ticker: "^TWII" },
         { id: "sox", name: "費城半導體", ticker: "^SOX" },
         { id: "vix", name: "VIX", ticker: "^VIX" },
-        { id: "twdneer", name: "台幣名目有效匯率", ticker: "BIS:NBTWBIS" }
+        { id: "twdneer", name: "台幣指數", ticker: "BIS:NBTWBIS" }
       ];
       const results = await Promise.all(symbols.map(async item => {
         try {
@@ -101,8 +101,8 @@ export default {
               exchange: "BIS（FRED 轉載）", marketState: "MONTHLY_CLOSE",
               dataDate: "2026-11",
               marketTimeISO: "2026-11-01T00:00:00.000Z",
-              source: "BIS 廣義名目有效匯率（2020=100）",
-              warning: "最後核實資料：2026-11；月頻，非即時匯率"
+              source: "BIS 廣義台幣名目有效匯率指數（2020=100）",
+              warning: "BIS 最新已發布月份：2026-11；月頻指數，非 USD/TWD 即期匯率"
             };
           }
           if (item.id === "tw") {
