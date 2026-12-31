@@ -4,8 +4,8 @@ function el(id){return document.getElementById(id)}
 function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function stockShell(m,s){
  const item=WATCH[m].find(x=>x.s===s.toUpperCase())||{s:s.toUpperCase(),n:"自訂觀察標的"};
- el(m+"-stock").innerHTML='<div class="stock-card"><article class="panel"><div class="stock-main"><div><div class="symbol">'+esc(item.s)+'</div><div class="company">'+esc(item.n)+'</div></div><div><div class="price" id="'+m+'-price">等待行情</div><div class="change" id="'+m+'-change">尚未取得資料</div></div></div><div class="data-meta" id="'+m+'-meta">資料來源：尚未連接｜時間：—</div><div class="health"><div><span>基本面</span><b>待接資料</b><span>財報與估值</span></div><div><span>籌碼面</span><b>待接資料</b><span>法人與成交</span></div><div><span>技術面</span><b>待計算</b><span>依歷史 OHLC 計算</span></div></div><p class="notice">目前不顯示模擬價格或假評分。取得合法行情及財務／籌碼資料後才會產生診斷。</p></article><article class="panel chart-panel"><div class="panel-title"><div><p class="eyebrow">TRADINGVIEW-STYLE CHART</p><h2>OHLC K 線與技術指標</h2></div><span class="tag amber" id="'+m+'-chart-status">等待資料</span></div><div class="chart-tools"><div class="intervals"><button class="interval-btn active" data-interval="1d" data-market="'+m+'">日線</button><button class="interval-btn" data-interval="1w" data-market="'+m+'">週線</button><button class="interval-btn" data-interval="1m" data-market="'+m+'">月線</button></div><div class="indicator-toggles"><label><input type="checkbox" data-indicator="ma20" checked> MA20</label><label><input type="checkbox" data-indicator="ma60" checked> MA60</label><label><input type="checkbox" data-indicator="rsi"> RSI14</label></div></div><div id="'+m+'-candles" class="tv-chart"></div><div id="'+m+'-rsi" class="rsi-chart hidden"></div><div class="chart-legend">TradingView Lightweight Charts · OHLC、成交量、MA20／MA60、RSI14</div></article></div>';
- if(m==="tw"){el("tw-candles").innerHTML='<div class="chart-empty"><b>台股圖表已改為點選載入</b><small>選擇上方「日線、週線或月線」即可開啟 TradingView 圖表；暫時不呼叫 Fugle API。</small></div>';el("tw-chart-status").textContent="待點選載入";el("tw-price").textContent="請由圖表查看";el("tw-change").textContent="TradingView 價格資訊依交易所授權";el("tw-meta").textContent="台股圖表：點選日／週／月線後載入";}else{loadBars(m,item.s,"1d");}
+ el(m+"-stock").innerHTML='<div class="stock-card"><article class="panel"><div class="stock-main"><div><div class="symbol">'+esc(item.s)+'</div><div class="company">'+esc(item.n)+'</div></div><div><div class="price" id="'+m+'-price">等待行情</div><div class="change" id="'+m+'-change">尚未取得資料</div></div></div><div class="data-meta" id="'+m+'-meta">資料來源：尚未連接｜時間：—</div><div id="'"+m+"-diagnosis'" class="diagnosis"><div class="diagnosis-loading">正在載入基本面、籌碼面與技術面分析…</div></div></article><article class="panel chart-panel"><div class="panel-title"><div><p class="eyebrow">TRADINGVIEW-STYLE CHART</p><h2>OHLC K 線與技術指標</h2></div><span class="tag amber" id="'+m+'-chart-status">等待資料</span></div><div class="chart-tools"><div class="intervals"><button class="interval-btn active" data-interval="1d" data-market="'+m+'">日線</button><button class="interval-btn" data-interval="1w" data-market="'+m+'">週線</button><button class="interval-btn" data-interval="1m" data-market="'+m+'">月線</button></div><div class="indicator-toggles"><label><input type="checkbox" data-indicator="ma20" checked> MA20</label><label><input type="checkbox" data-indicator="ma60" checked> MA60</label><label><input type="checkbox" data-indicator="rsi"> RSI14</label></div></div><div id="'+m+'-candles" class="tv-chart"></div><div id="'+m+'-rsi" class="rsi-chart hidden"></div><div class="chart-legend">TradingView Lightweight Charts · OHLC、成交量、MA20／MA60、RSI14</div></article></div>';
+ loadDiagnosis(m,item.s);\n if(m==="tw"){el("tw-candles").innerHTML='<div class="chart-empty"><b>台股圖表已改為點選載入</b><small>選擇上方「日線、週線或月線」即可開啟 TradingView 圖表；暫時不呼叫 Fugle API。</small></div>';el("tw-chart-status").textContent="待點選載入";el("tw-price").textContent="請由圖表查看";el("tw-change").textContent="TradingView 價格資訊依交易所授權";el("tw-meta").textContent="台股圖表：點選日／週／月線後載入";}else{loadBars(m,item.s,"1d");}
 }
 function average(bars,p){return bars.map((b,i)=>i+1<p?null:{time:b.time,value:bars.slice(i-p+1,i+1).reduce((a,x)=>a+x.close,0)/p}).filter(Boolean)}
 function calcRsi(bars,p){let out=[],g=0,l=0;for(let i=1;i<bars.length;i++){let d=bars[i].close-bars[i-1].close;g+=Math.max(d,0);l+=Math.max(-d,0);if(i>=p){if(i>p){let old=bars[i-p].close-bars[i-p-1].close;g-=Math.max(old,0);l-=Math.max(-old,0)}out.push({time:bars[i].time,value:100-100/(1+(l===0?100:g/l))})}}return out}
@@ -94,6 +94,30 @@ function draw(m,bars){
  root.parentElement.querySelectorAll("[data-indicator]").forEach(x=>x.addEventListener("change",()=>{if(x.dataset.indicator==="ma20")ma20.applyOptions({visible:x.checked});if(x.dataset.indicator==="ma60")ma60.applyOptions({visible:x.checked});if(x.dataset.indicator==="rsi")rr.classList.toggle("hidden",!x.checked)}));
  new ResizeObserver(()=>{price.applyOptions({width:root.clientWidth});rsi.applyOptions({width:rr.clientWidth})}).observe(root);
  charts[m]={price,rsi,candle};price.timeScale().fitContent();rsi.timeScale().fitContent();
+}
+function renderDiagnosis(m,payload){
+ const host=el(m+"-diagnosis");if(!host)return;
+ if(!payload||!payload.ok){host.innerHTML='<div class="diagnosis-loading">健診資料暫時無法取得：'+esc(payload?.error||"請稍後重試")+'</div>';return;}
+ const f=payload.fundamental||{},c=payload.chips||{},t=payload.technical||{};
+ const score=v=>Number.isFinite(Number(v))?Math.round(Number(v))+" / 100":"待取得";
+ const metric=(label,value)=>'<div class="diagnosis-metric"><span>'+label+'</span><b>'+esc(value==null?"—":value)+'</b></div>';
+ const card=(kind,title,scoreText,desc,body)=>'<section class="diagnosis-card"><div class="diagnosis-card-head"><div><small>'+kind+'</small><h3>'+title+'</h3></div><b class="diagnosis-score">'+scoreText+'</b></div><p>'+desc+'</p><div class="diagnosis-metrics">'+body+'</div></section>';
+ const techBody=metric("收盤價",t.price)+metric("MA5 / MA20",t.ma5+" / "+t.ma20)+metric("MA60",t.ma60)+metric("RSI(14)",t.rsi14)+metric("MACD",t.macd)+metric("成交量／20日均量",t.volumeRatio==null?"—":t.volumeRatio+" 倍")+metric("近 5 日報酬",t.change5==null?"—":t.change5+"%")+metric("近 20 日報酬",t.change20==null?"—":t.change20+"%");
+ const fundamentalBody=metric("本益比",f.pe)+metric("股價淨值比",f.pb)+metric("殖利率",f.dividendYield)+metric("營收年增率",f.revenueYoY)+metric("EPS／獲利趨勢",f.epsTrend);
+ const chipsBody=metric("外資近 5 日",c.foreign5)+metric("投信近 5 日",c.trust5)+metric("自營商近 5 日",c.dealer5)+metric("融資變化",c.margin)+metric("融券變化",c.short);
+ host.innerHTML='<div class="diagnosis-overview"><b>個股健診摘要</b><span>資料時間 '+esc(payload.fetchedAt||"—")+'</span></div><div class="diagnosis-grid">'+
+ card("01 FUNDAMENTAL","基本面",score(f.score),f.summary||"財報與估值資料尚未接入；此區不以推估值代替正式數據。",fundamentalBody)+
+ card("02 CHIP FLOW","籌碼面",score(c.score),c.summary||"法人買賣超、融資融券資料尚未取得；不以成交量假稱法人流向。",chipsBody)+
+ card("03 TECHNICAL","技術面",score(t.score),t.summary||"依歷史日線計算趨勢、動能與量價指標。",techBody)+
+ '</div><div class="diagnosis-verdict"><b>綜合判讀</b><p>'+esc(payload.verdict||"目前僅技術面有可計算資料；基本面與籌碼面資料補齊後，才會產生完整綜合評估。")+'</p><small>評分僅在個股健診頁顯示；非投資保證，資料不足時不強行計分。</small></div>';
+}
+async function loadDiagnosis(m,symbol){
+ const host=el(m+"-diagnosis");if(host)host.innerHTML='<div class="diagnosis-loading">正在計算個股技術指標並整理分析欄位…</div>';
+ try{
+  const r=await fetch("/api/stock/diagnosis?market="+encodeURIComponent(m)+"&symbol="+encodeURIComponent(symbol),{cache:"no-store"});
+  const data=await r.json();if(!r.ok||!data.ok)throw new Error(data.error||"個股健診服務暫時無法使用");
+  renderDiagnosis(m,data);
+ }catch(e){if(host)host.innerHTML='<div class="diagnosis-loading">健診暫時無法載入：'+esc(e.message)+'</div>';}
 }
 function renderRanking(m,payload){
  const host=el(m+"-ranking");if(!host)return;
