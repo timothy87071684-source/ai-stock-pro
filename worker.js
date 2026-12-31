@@ -227,7 +227,7 @@ export default {
           const publishedAt = tag(body, "pubDate") || tag(body, "published") || tag(body, "updated");
           return { title, link, publishedAt, source, category };
         }).filter(item => {
-          if (!item.title || !/^https?:\/\/i.test(item.link)) return false;
+          if (!item.title || !/^https?:\/\//i.test(item.link)) return false;
           return category.includes("市場") || category.includes("總經") || category.includes("半導體")
             ? marketRelevant.test(item.title) || urgent.test(item.title)
             : urgent.test(item.title);
