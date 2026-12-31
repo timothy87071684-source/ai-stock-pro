@@ -121,7 +121,7 @@ function renderGlobalBrief(data){
  const soxText=valid("txf")?"台指期全："+(pct("txf")>0?"+":"")+pct("txf").toFixed(2)+"%":"台指期全：資料不足";
  const vixLevel=valid("vix")?Number(byId.vix.price):null;
  const risk=vixLevel===null?"VIX：資料不足":vixLevel>=30?"VIX 高於 30，市場壓力偏高":vixLevel>=25?"VIX 高於 25，波動風險升高":pct("vix")>=8?"VIX 單日明顯上升，避險情緒升溫":pct("vix")<=-8?"VIX 明顯回落，避險情緒降溫":"VIX 水準與日變化未顯示明顯警訊";
- const twdStrength=valid("twdneer")?(pct("twdneer")>=0.15?"台幣名目有效匯率上升，台幣相對貿易夥伴走強":pct("twdneer")<=-0.15?"台幣名目有效匯率下降，台幣相對貿易夥伴走弱":"台幣名目有效匯率變動不大"):"台幣 NEER：資料不足";
+ const twdStrength=valid("twdneer")?(pct("twdneer")>=0.15?"台幣指數上升，台幣相對貿易夥伴走強":pct("twdneer")<=-0.15?"台幣指數下降，台幣相對貿易夥伴走弱":"台幣指數變動不大"):"台幣 NEER：資料不足";
  const fiveIds=["nqf"].filter(id=>five(id)!==null);
  const fiveAvg=fiveIds.length?fiveIds.reduce((sum,id)=>sum+five(id),0)/fiveIds.length:null;
  const fiveText=fiveAvg===null?"那斯達克期貨五日動能：資料不足":"那斯達克期貨五日變化 "+(fiveAvg>0?"+":"")+fiveAvg.toFixed(2)+"%";
@@ -132,7 +132,7 @@ function renderGlobalBrief(data){
  if(valid("tw")&&pct("tw")<=-2)alerts.push("台灣加權指數單日跌幅達 2% 以上");
  if(valid("vix")&&vixLevel>=25)alerts.push("VIX 已達 25，波動風險升高");
  if(valid("vix")&&pct("vix")>=10)alerts.push("VIX 單日上升 10% 以上");
- if(valid("twdneer")&&pct("twdneer")<=-0.5)alerts.push("台幣名目有效匯率明顯走弱");
+ if(valid("twdneer")&&pct("twdneer")<=-0.5)alerts.push("台幣指數明顯走弱");
  let stance="中性觀望",stanceClass="neutral",stanceWhy="不同市場交易時間不一致，應分開觀察；目前訊號未形成明確共識。";
  if(usAvg!==null&&usAvg>=0.5&&(vixLevel===null||vixLevel<25)){stance="那斯達克期貨偏強";stanceClass="positive";stanceWhy="那斯達克期貨上漲，且 VIX 未達高波動門檻；台指期另行觀察。";}
  else if((usAvg!==null&&usAvg<=-1)||(vixLevel!==null&&vixLevel>=25)){stance="那斯達克期貨／風險情緒偏弱";stanceClass="caution";stanceWhy="那斯達克期貨走弱或 VIX 偏高；台指期另行觀察。";}
