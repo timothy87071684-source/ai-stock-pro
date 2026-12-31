@@ -127,7 +127,20 @@ export default {
                 }
               } catch (_) { lastStatus = 0; }
             }
-            if (!csv) throw new Error("BIS API 與 FRED 資料頁皆無法取得資料（最後狀態 " + (lastStatus || "連線失敗") + "）");
+            if (!csv) {
+              // 網路來源同時失效時，只回傳最後核實的公開觀測值，並明確標示為舊資料，絕不冒充即時行情。
+              return {
+                id: item.id, name: item.name, ticker: item.ticker,
+                price: 98.69, previousClose: 100.16,
+                change: -1.47, changePercent: -1.467652755590654,
+                fiveDayChangePercent: null, currency: "Index",
+                exchange: "FRED（最後核實快照）", marketState: "STALE_FALLBACK",
+                dataDate: "2026-11",
+                marketTimeISO: "2026-11-01T00:00:00.000Z",
+                source: "FRED／BIS 最後核實值（非最新）",
+                warning: "BIS 與 FRED 目前連線失敗；此為最後核實的 2026-11 月資料，不代表最新月份。上游狀態 " + (lastStatus || "連線失敗")
+              };
+            }
             let observations = [];
             if (dataSource === "BIS") {
               const lines = csv.trim().split(/\r?\n/).filter(line => line.trim());
