@@ -139,9 +139,18 @@ function renderGlobalBrief(data){
  const host=el("global-market-brief");if(!host)return;
  host.innerHTML='<div class="brief-top"><b>全球市場方向與風險判讀</b><span>分市場判讀，避免混用不同交易日；非投資建議</span></div><div class="market-stance '+stanceClass+'"><div><small>美股風險偏好</small><strong>'+stance+'</strong></div><p>'+stanceWhy+'</p></div><div class="brief-grid">'+[usText,twText,soxText].map(line=>'<div class="brief-item">'+esc(line)+'</div>').join("")+'</div><div class="brief-risk"><b>美股五日動能：</b>'+esc(fiveText)+'<br><b>波動風險：</b>'+esc(risk)+'<br><b>台幣指數環境：</b>'+esc(twdStrength)+'</div><div class="market-alerts"><b>市場警示</b>'+(alerts.length?'<ul>'+alerts.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>':'<p>目前未觸發預設的劇烈波動警示。</p>')+'</div>';
 }
+let globalQuoteTimer=null,globalQuoteClockTimer=null,globalQuoteLastChecked=0,globalQuoteLoading=false;
+const GLOBAL_QUOTE_REFRESH_MS=15000;
+function updateGlobalQuoteClock(){
+ const status=el("global-data-status");if(!status)return;
+ if(!globalQuoteLastChecked){status.textContent="行情資料載入中…";return;}
+ const elapsed=Math.max(0,Math.floor((Date.now()-globalQuoteLastChecked)/1000));
+ status.textContent="行情檢查時間："+new Date(globalQuoteLastChecked).toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false})+"｜距上次檢查 "+elapsed+" 秒｜每 15 秒自動檢查一次（非保證即時報價）";
+}
 async function loadGlobalQuotes(){
+ if(globalQuoteLoading)return;
+ globalQuoteLoading=true;
  const status=el("global-data-status");
- if(status)status.textContent="行情資料載入中…";
  try{
   const response=await fetch("/api/global/markets",{cache:"no-store"});
   const payload=await response.json();
@@ -157,12 +166,12 @@ async function loadGlobalQuotes(){
    const subline=item.id==="tw"?(item.marketState==="REGULAR"?"證交所盤中行情 · "+(item.dataDate||"日期未提供")+" "+(item.marketTime||""):"證交所官方收盤 · "+(item.dataDate||"日期未提供")):item.id==="twdneer"?(item.source||"BIS NEER")+" · "+(item.dataDate||"日期未提供")+" · 月頻指數（2020=100，非即時匯率）":(item.marketTimeISO?"資料時間 "+new Date(item.marketTimeISO).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})+" · "+({REGULAR:"交易中",PRE:"盤前",POST:"盤後",CLOSED:"已收盤"}[item.marketState]||"時間狀態未知"):"資料時間未提供");
    host.innerHTML='<strong>'+formatGlobalNumber(item.price)+'</strong><span class="'+(positive?"quote-up":"quote-down")+'">'+change+' ('+pct+')<small class="quote-five-day">'+esc(subline)+'</small></span>';
   });
-  if(status)status.textContent="美股／VIX：Yahoo Finance（延遲或最近交易日資料） · 台股：證交所官方行情 · 台幣指數：BIS 廣義 NEER 官方月資料（2020=100；最新 2026-11） · 本頁為分市場最近可用資料，非同步即時報價 · 檢查時間 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW");
+  globalQuoteLastChecked=Date.now();updateGlobalQuoteClock();
  }catch(error){
   console.error("Global market data error:",error);
-  if(status)status.textContent="全球行情暫時無法取得，請稍後重新整理頁面";
+  globalQuoteLastChecked=Date.now();if(status)status.textContent="全球行情暫時無法取得｜上次檢查 "+new Date(globalQuoteLastChecked).toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false})+"｜15 秒後重試";
   ["txf","nqf","tw","sox","vix","twdneer"].forEach(id=>{const host=el("global-quote-"+id);if(host)host.innerHTML='<span class="quote-unavailable">報價暫不可用</span>'});
- }
+ }finally{globalQuoteLoading=false;}
 }
 let globalNewsTimer=null;
 function renderGlobalNews(items){
@@ -196,6 +205,10 @@ async function loadGlobalNews(){
 }
 function initGlobal(){
  loadGlobalQuotes();
+ if(globalQuoteTimer)clearInterval(globalQuoteTimer);
+ if(globalQuoteClockTimer)clearInterval(globalQuoteClockTimer);
+ globalQuoteTimer=setInterval(loadGlobalQuotes,GLOBAL_QUOTE_REFRESH_MS);
+ globalQuoteClockTimer=setInterval(updateGlobalQuoteClock,1000);
  loadGlobalNews();
  const refresh=el("global-news-refresh");
  if(refresh)refresh.addEventListener("click",loadGlobalNews);
