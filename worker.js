@@ -272,21 +272,49 @@ export default {
           return translated || title;
         } catch (_) { return title; }
       };
-      const classify = title => {
-        const text = title.toLowerCase();
-        const bull = /(beats? estimates?|earnings beat|raises? forecast|upgrade[ds]?|price target raised|record (high|profit|revenue)|surges?|rallies|soars?|jumps?|growth accelerat|rate cut|降息|獲利成長|優於預期|上調展望|調升目標|大漲|飆升|創新高|利多|核准|批准|達成協議)/i.test(text);
-        const bear = /(miss(es|ed)? estimates?|cuts? forecast|downgrade[ds]?|price target (cut|lowered)|profit warning|layoffs?|recession|inflation accelerat|rate hike|war|attack|sanction|tariff|default|bank failure|bankruptcy|sell-?off|rout|crash|plunges?|tumbles?|slumps?|falls? sharply|暴跌|崩盤|衰退|裁員|下修|不如預期|違約|破產|倒閉|升息|戰爭|攻擊|制裁|關稅|利空|地緣政治緊張)/i.test(text);
-        if (bull && !bear) return { sentiment: "偏多", sentimentReason: "消息內容偏正面" };
-        if (bear && !bull) return { sentiment: "偏空", sentimentReason: "消息內容偏負面" };
-        return { sentiment: "中性／待觀察", sentimentReason: "影響方向需視後續細節判斷" };
+      const classify = (originalTitle, translatedTitle, category) => {
+        const t=(originalTitle+" "+translatedTitle).toLowerCase();
+        const rules=[
+          [3,"企業獲利／需求改善",/(beats? estimates?|earnings beat|profit (?:rises|jumps|growth)|revenue (?:rises|growth|beats)|raises? (?:its )?(?:full.year )?forecast|raises? guidance|upgrade[ds]?|record (?:profit|revenue|orders)|strong demand|獲利(?:成長|增加|優於預期)|營收(?:成長|創高)|優於預期|上調(?:財測|展望)|調升評等|訂單(?:增加|成長)|需求強勁)/i],
+          [2,"政策／流動性偏寬鬆",/(rate cut|cuts? interest rates?|dovish|easing policy|降息|寬鬆政策|降準)/i],
+          [2,"風險偏好改善",/(trade deal|ceasefire|peace deal|tensions? ease|tariff relief|關稅豁免|貿易協議|達成協議|停火|緊張局勢緩和)/i],
+          [-3,"企業獲利／需求惡化",/(miss(es|ed)? estimates?|profit warning|cuts? (?:its )?(?:full.year )?forecast|lowers? guidance|downgrade[ds]?|weak demand|orders? plunge|revenue (?:falls|declines)|獲利警訊|低於預期|不如預期|下修(?:財測|展望)|調降評等|需求疲弱|訂單下滑|營收衰退)/i],
+          [-2,"通膨／利率壓力",/(inflation (?:accelerat|surpris|hotter)|rate hike|hawkish|bond yields? (?:surge|jump)|升息|通膨(?:升溫|高於預期)|殖利率(?:飆升|上升))/i],
+          [-3,"地緣政治／供應中斷",/(war|invasion|missile|military strike|blockade|sanction|supply disruption|shipping disruption|戰爭|入侵|飛彈|軍事攻擊|封鎖|制裁|供應中斷|航運受阻)/i],
+          [-2,"經濟／金融壓力",/(recession|default|bank failure|bankruptcy|credit crisis|unemployment (?:surges|rises)|裁員潮|經濟衰退|違約|銀行倒閉|金融危機|失業率上升)/i],
+          [-1,"市場價格下跌",/(sell.?off|market rout|crash|plunges?|tumbles?|slumps?|falls? sharply|暴跌|崩跌|重挫|大跌)/i]
+        ];
+        const hits=rules.filter(r=>r[2].test(t)), score=hits.reduce((n,r)=>n+r[0],0);
+        const bull=hits.some(r=>r[0]>0), bear=hits.some(r=>r[0]<0);
+        const sentiment=score>=2?"偏多":score<=-2?"偏空":"中性／待觀察";
+        const markets=[];
+        if(/taiwan|taipei|台灣|台股|台積電|聯發科|鴻海|台指/i.test(t))markets.push("台股");
+        if(/u\.s\.|united states|wall street|nasdaq|s&p|dow|美股|美國|聯準會|fed/i.test(t))markets.push("美股");
+        if(/china|chinese|中國|北京|人民幣/i.test(t))markets.push("中港股市");
+        if(/japan|日本|日圓|日銀/i.test(t))markets.push("日股／日圓");
+        if(/europe|european|ecb|歐洲|歐元/i.test(t))markets.push("歐股／歐元");
+        if(!markets.length)markets.push("全球市場");
+        const sectors=[];
+        if(/semiconductor|chip|foundry|wafer|ai server|artificial intelligence|gpu|半導體|晶片|晶圓|ai伺服器|人工智慧|輝達|台積電/i.test(t))sectors.push("半導體／AI");
+        if(/bank|金融|financial|credit|loan|債券|bond|yield|殖利率/i.test(t))sectors.push("金融／債券");
+        if(/oil|crude|能源|天然氣/i.test(t))sectors.push("能源");
+        if(/car|auto|electric vehicle|汽車|電動車/i.test(t))sectors.push("汽車／電動車");
+        if(/retail|consumer|零售|消費/i.test(t))sectors.push("消費");
+        if(!sectors.length)sectors.push("跨產業／待確認");
+        const high=/(war|invasion|military strike|central bank|federal reserve|fed decision|rate decision|emergency|default|bank failure|tariff|sanction|戰爭|軍事攻擊|央行|聯準會|利率決策|違約|銀行倒閉|全面關稅|重大制裁)/i.test(t);
+        const impact=high?"高":hits.length?"中":"低";
+        const horizon=/(war|invasion|strike|tariff|sanction|central bank|rate|inflation|gdp|recession|戰爭|攻擊|關稅|制裁|央行|利率|通膨|衰退)/i.test(t)?"短中期":"短期";
+        const reason=sentiment==="中性／待觀察"?(bull&&bear?"正負訊號並存，須比較事件規模、政策細節及市場預期。":"標題證據不足，需閱讀內文並觀察市場反應。"):hits.slice(0,2).map(r=>r[1]).join("；")+"。尚未確認市場是否已提前反映。";
+        const counterRisk=/rate cut|降息/i.test(t)?"若降息反映經濟急速轉弱，股市可能不漲反跌。":/tariff|關稅|sanction|制裁|war|戰爭/i.test(t)?"若談判緩和、政策豁免或供應鏈替代，實際衝擊可能低於預期。":sentiment==="偏多"?"若利多已提前反映或後續指引轉弱，可能利多出盡。":sentiment==="偏空"?"若消息已充分反映或出現緩解措施，市場可能反彈。":"等待完整報導、官方資料及市場價格確認。";
+        return {sentiment,sentimentReason:reason,impact,impactMarkets:markets,impactSectors:sectors,horizon,counterRisk,confidence:hits.length>=2&&!(bull&&bear)?"中":hits.length?"低至中":"低"};
       };
       const items = await Promise.all(rawItems.map(async item => {
         const titleZh = await translateTitle(item.title);
-        return { ...item, originalTitle: item.title, title: titleZh, ...classify(item.title + " " + titleZh) };
+        return { ...item, originalTitle: item.title, title: titleZh, ...classify(item.title, titleZh, item.category) };
       }));
       return json({
         ok: true,
-        source: "CNBC RSS（繁體中文翻譯與關鍵字情緒初判）",
+        source: "多來源 RSS（繁體中文翻譯、加權事件分類與市場影響初判）",
         fetchedAt: new Date().toISOString(),
         items,
         feeds: settled.map(({source,count,error}) => ({source,count,error})),
