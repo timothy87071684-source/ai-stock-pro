@@ -244,7 +244,6 @@ async function loadGlobalNews(){
   const newsHistory=mergeGlobalNewsHistory(payload.items||[]);
   renderGlobalNews(newsHistory);
   if(stamp)stamp.textContent="最近 24 小時 "+newsHistory.length+" 則｜最後檢查 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
-  if(stamp)stamp.textContent="最後檢查 "+new Date(payload.fetchedAt||Date.now()).toLocaleString("zh-TW",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
   if(host)host.dataset.loaded="1";
  }catch(error){
   console.error("Global news error:",error);
@@ -253,6 +252,8 @@ async function loadGlobalNews(){
  }finally{if(button)button.disabled=false;}
 }
 function initGlobal(){
+ const cachedNews=mergeGlobalNewsHistory([]);
+ if(cachedNews.length){renderGlobalNews(cachedNews);const newsHost=el("global-news-feed");if(newsHost)newsHost.dataset.loaded="1";}
  loadGlobalQuotes();
  if(globalQuoteTimer)clearInterval(globalQuoteTimer);
  if(globalQuoteClockTimer)clearInterval(globalQuoteClockTimer);
