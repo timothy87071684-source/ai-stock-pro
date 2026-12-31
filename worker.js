@@ -52,12 +52,12 @@ export default {
       const results = await Promise.all(symbols.map(async item => {
         try {
           if (item.id === "txf") {
-            // Yahoo 期貨總覽不是標準 <tr> 表格；以伺服器渲染後的文字內容擷取 WTX& 報價。
-            const page = await fetch("https://tw.stock.yahoo.com/future/futures.html?fumr=futurefull", {
+            // 使用 Yahoo 台指期近一個股報價頁的明確欄位標籤，避免總覽表格欄位位移。
+            const page = await fetch("https://tw.stock.yahoo.com/quote/WTX%26", {
               headers: { "accept": "text/html,application/xhtml+xml", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36" },
               cf: { cacheTtl: 15, cacheEverything: true }
             });
-            if (!page.ok) throw new Error("Yahoo 期貨總覽回應 " + page.status);
+            if (!page.ok) throw new Error("Yahoo 台指期報價頁回應 " + page.status);
             const html = await page.text();
             const textContent = html
               .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
@@ -69,27 +69,25 @@ export default {
               .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
               .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
               .replace(/\s+/g, " ");
-            // WTX& 後依序為買價、賣價、成交價、漲跌、漲跌幅；前兩欄可能為「-」。
-            const matches = [...textContent.matchAll(
-              /WTX&\s+(?:-|[\d,]+(?:\.\d+)?)\s+(?:-|[\d,]+(?:\.\d+)?)\s+([\d,]+(?:\.\d+)?)\s+([+-]?[\d,]+(?:\.\d+)?)\s+([+-]?[\d,.]+)\s*%/g
-            )];
-            if (!matches.length) {
+            const readField = (label) => {
+              const match = textContent.match(new RegExp("(?:^|\\\\s)" + label + "\\\\s*([0-9,]+(?:\\\\.[0-9]+)?)"));
+              return match ? Number(match[1].replace(/,/g, "")) : null;
+            };
+            const price = readField("成交");
+            const previousClose = readField("昨收");
+            if (![price, previousClose].every(Number.isFinite) || price <= 0 || previousClose <= 0) {
               const tickerIndex = textContent.lastIndexOf("WTX&");
-              const excerpt = tickerIndex >= 0 ? textContent.slice(tickerIndex, tickerIndex + 180) : textContent.slice(0, 180);
-              throw new Error("Yahoo 頁面找到 WTX& 但無法解析報價欄位：" + excerpt);
+              const excerpt = tickerIndex >= 0 ? textContent.slice(tickerIndex, tickerIndex + 220) : textContent.slice(0, 220);
+              throw new Error("Yahoo 台指期成交價／昨收欄位無法辨識：" + excerpt);
             }
-            const match = matches[matches.length - 1];
-            const price = Number(match[1].replace(/,/g, ""));
-            const change = Number(match[2].replace(/,/g, ""));
-            const changePercent = Number(match[3].replace(/,/g, ""));
-            if (![price, change, changePercent].every(Number.isFinite) || price <= 0) {
-              throw new Error("Yahoo WTX& 報價數值格式異常");
-            }
+            // 漲跌與漲跌幅一律由成交價、昨收計算，避免 Yahoo 頁面欄位錯位或符號不一致。
+            const change = price - previousClose;
+            const changePercent = change / previousClose * 100;
             return {
               id: item.id, name: item.name, ticker: item.ticker, price,
-              previousClose: price - change, change, changePercent, fiveDayChangePercent: null,
+              previousClose, change, changePercent, fiveDayChangePercent: null,
               currency: "TWD", exchange: "TAIFEX", marketState: "UNKNOWN",
-              source: "Yahoo 股市期貨總覽（台指期近一）"
+              source: "Yahoo 台指期近一報價（成交價／昨收計算）"
             };
           }
           if (item.id === "twdneer") {
