@@ -192,6 +192,52 @@ export default {
       return json({ ok: true, source: "Yahoo Finance／臺灣證券交易所 OpenAPI／BIS NEER", fetchedAt: new Date().toISOString(), delayed: true, data: results });
     }
 
+    if (url.pathname === "/api/global/themes") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const groups = {
+        tw: [
+          { name:"半導體／封裝測試", tickers:["2330.TW","3711.TW","2449.TW","6239.TW"] },
+          { name:"AI伺服器／組裝", tickers:["2382.TW","2317.TW","6669.TW","3231.TW"] },
+          { name:"散熱／電源", tickers:["3017.TW","3324.TW","2308.TW","3653.TW"] },
+          { name:"記憶體／儲存", tickers:["2408.TW","2344.TW","8299.TW","2337.TW"] },
+          { name:"金融", tickers:["2881.TW","2882.TW","2891.TW","2886.TW"] },
+          { name:"網通／光通訊", tickers:["2345.TW","6442.TW","4979.TW","3081.TWO"] },
+          { name:"重電／電網", tickers:["1519.TW","1503.TW","1513.TW","1609.TW"] }
+        ],
+        us: [
+          { name:"AI晶片／半導體", tickers:["NVDA","AVGO","AMD","TSM"] },
+          { name:"AI資料中心／電力", tickers:["VRT","ETN","CEG","GEV"] },
+          { name:"雲端／大型科技", tickers:["MSFT","AMZN","GOOGL","META"] },
+          { name:"網通／高速互連", tickers:["ANET","MRVL","CIEN","AVGO"] },
+          { name:"金融", tickers:["JPM","GS","BAC","MS"] },
+          { name:"能源", tickers:["XOM","CVX","COP","SLB"] },
+          { name:"醫療保健", tickers:["LLY","UNH","JNJ","ABBV"] }
+        ]
+      };
+      const fetchStock = async ticker => {
+        const u = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ticker));
+        u.search = "range=3mo&interval=1d";
+        const r = await fetch(u, { headers:{ "accept":"application/json", "user-agent":"Mozilla/5.0 AI-STOCK-PRO/2.0" }, cf:{cacheTtl:300,cacheEverything:true} });
+        if (!r.ok) throw new Error("Yahoo " + r.status);
+        const p = await r.json(), x = p?.chart?.result?.[0];
+        const ts=x?.timestamp||[], cs=x?.indicators?.quote?.[0]?.close||[];
+        const rows=ts.map((t,i)=>({t,c:Number(cs[i])})).filter(v=>Number.isFinite(v.c)&&v.c>0).sort((a,b)=>a.t-b.t);
+        if(rows.length<21) throw new Error("日線不足");
+        const last=rows[rows.length-1], p5=rows[rows.length-6], p20=rows[rows.length-21];
+        return {ticker,price:last.c,change5:(last.c/p5.c-1)*100,change20:(last.c/p20.c-1)*100};
+      };
+      const output={};
+      for (const market of ["tw","us"]) {
+        output[market]=await Promise.all(groups[market].map(async group=>{
+          const stocks=await Promise.all(group.tickers.map(async ticker=>{try{return await fetchStock(ticker)}catch(error){return {ticker,error:error.message}}}));
+          const valid=stocks.filter(s=>Number.isFinite(s.change5)&&Number.isFinite(s.change20));
+          const avg=key=>valid.length?valid.reduce((sum,s)=>sum+s[key],0)/valid.length:null;
+          return {name:group.name,stockCount:valid.length,total:group.tickers.length,change5:avg("change5"),change20:avg("change20"),leaders:valid.sort((a,b)=>b.change5-a.change5).slice(0,3),breadth5:valid.length?valid.filter(s=>s.change5>0).length/valid.length*100:null};
+        }));
+      }
+      return json({ok:true,fetchedAt:new Date().toISOString(),source:"Yahoo Finance 日線收盤價；族群成分股等權平均",data:output});
+    }
+
     if (url.pathname === "/api/global/news") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const sources = [
