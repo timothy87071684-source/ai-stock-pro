@@ -192,6 +192,41 @@ export default {
       return json({ ok: true, source: "Yahoo Finance／臺灣證券交易所 OpenAPI／BIS NEER", fetchedAt: new Date().toISOString(), delayed: true, data: results });
     }
 
+    if (url.pathname === "/api/stock/diagnosis") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      const market = url.searchParams.get("market") === "us" ? "us" : "tw";
+      const raw = String(url.searchParams.get("symbol") || "").trim().toUpperCase();
+      const symbol = market === "tw" ? raw.replace(/\.(TW|TWO)$/,"") : raw;
+      if (!(market === "tw" ? /^\d{4,6}[A-Z]?$/.test(symbol) : /^[A-Z.]{1,8}$/.test(symbol))) return json({error:"股票代號格式不正確"},400);
+      try {
+        const ticker = market === "tw" ? symbol + (["6488","4979","3081"].includes(symbol) ? ".TWO" : ".TW") : symbol;
+        const endpoint = new URL("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(ticker));
+        endpoint.search = "range=6mo&interval=1d";
+        const response = await fetch(endpoint,{headers:{"accept":"application/json","user-agent":"Mozilla/5.0 AI-STOCK-PRO/2.0"},cf:{cacheTtl:300,cacheEverything:true}});
+        if(!response.ok) throw new Error("行情來源回應 "+response.status);
+        const result=(await response.json())?.chart?.result?.[0];
+        const q=result?.indicators?.quote?.[0], closes=(q?.close||[]).map(Number).filter(x=>Number.isFinite(x)&&x>0), volumes=(q?.volume||[]).map(x=>Number(x)||0);
+        if(closes.length<61) throw new Error("有效日線不足 60 個交易日，暫時無法完整計算技術面");
+        const last=closes.length-1, price=closes[last], avg=n=>closes.slice(-n).reduce((a,b)=>a+b,0)/n;
+        const ma5=avg(5),ma20=avg(20),ma60=avg(60);
+        let gains=0,losses=0;for(let j=last-13;j<=last;j++){const d=closes[j]-closes[j-1];gains+=Math.max(0,d);losses+=Math.max(0,-d);}
+        const rsi=losses===0?100:100-100/(1+gains/losses);
+        const ema=(values,p)=>{const k=2/(p+1);let e=values[0];for(let j=1;j<values.length;j++)e=values[j]*k+e*(1-k);return e;};
+        const macd=ema(closes.slice(-80),12)-ema(closes.slice(-80),26);
+        const avgVol=volumes.slice(-21,-1).reduce((a,b)=>a+b,0)/Math.max(1,volumes.slice(-21,-1).length);
+        const vr=avgVol>0?volumes[volumes.length-1]/avgVol:null;
+        const change5=(price/closes[last-5]-1)*100,change20=(price/closes[last-20]-1)*100;
+        let score=50;
+        score+=(price>ma5?8:-8)+(price>ma20?12:-12)+(price>ma60?12:-12);
+        score+=rsi>=55&&rsi<=70?10:rsi>70?-5:rsi<30?4:rsi<45?-5:0;
+        score+=macd>0?8:-8;score+=vr!=null&&vr>=1.5&&change5>0?8:vr!=null&&vr>=1.5&&change5<0?-8:0;
+        score=Math.max(0,Math.min(100,score));
+        const technical={price:Number(price.toFixed(2)),ma5:Number(ma5.toFixed(2)),ma20:Number(ma20.toFixed(2)),ma60:Number(ma60.toFixed(2)),rsi14:Number(rsi.toFixed(1)),macd:Number(macd.toFixed(3)),volumeRatio:vr==null?null:Number(vr.toFixed(2)),change5:Number(change5.toFixed(2)),change20:Number(change20.toFixed(2)),score};
+        technical.summary=price>ma20&&ma20>ma60?"股價位於 MA20、MA60 之上，趨勢結構偏強。":price<ma20&&ma20<ma60?"股價低於 MA20、MA60，趨勢結構偏弱。":"均線排列尚未形成一致方向，宜觀察量價確認。";
+        return json({ok:true,market,symbol,ticker,fetchedAt:new Date().toISOString(),source:"Yahoo Finance 歷史日線",fundamental:{score:null,pe:null,pb:null,dividendYield:null,revenueYoY:null,epsTrend:null,summary:"基本面正式財報與估值來源尚未串接；欄位保留，暫不計分。"},chips:{score:null,foreign5:null,trust5:null,dealer5:null,margin:null,short:null,summary:"法人買賣超及融資融券來源尚未串接；不以成交量推定法人方向。"},technical,verdict:"目前技術面可計算；基本面與籌碼面尚待正式資料源，暫不產生三面向綜合分數。"});
+      } catch(error) { return json({ok:false,error:error.message},502); }
+    }
+
     if (url.pathname === "/api/screener") {
       if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
       const market = url.searchParams.get("market") === "us" ? "us" : "tw";
