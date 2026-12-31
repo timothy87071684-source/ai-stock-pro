@@ -258,3 +258,15 @@ body{font-size:15px;line-height:1.65}
 .money-theme-watch{font-size:12px;color:#d5e0ed;line-height:1.7}
 .money-theme-link{display:block;font-size:12px;line-height:1.6;color:var(--blue);margin-top:7px;text-decoration:none}
 .money-theme-link:hover{text-decoration:underline}
+
+
+/* TOP 10 momentum screener */
+.ranking-note{font-size:12px;line-height:1.7;color:var(--muted);padding:10px 12px;margin-bottom:8px;background:#0b1524;border:1px solid var(--line);border-radius:9px}
+#tw-ranking .ranking-row,#us-ranking .ranking-row{grid-template-columns:32px minmax(130px,1fr) auto;gap:10px;align-items:center;padding:13px 4px;font-size:13px}
+.rank-name b{font-size:14px;color:var(--text)}
+.rank-name small{font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.rank-score{color:var(--green);text-align:right;white-space:nowrap}
+.rank-score small,.rank-loss small{display:block;font-size:10px;color:var(--muted);font-weight:400}
+.rank-loss{color:var(--red);text-align:right;white-space:nowrap;font-weight:700}
+.ranking-returns{grid-column:2/4;display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:11px}
+@media(max-width:520px){#tw-ranking .ranking-row,#us-ranking .ranking-row{grid-template-columns:26px minmax(100px,1fr) auto;gap:7px}.ranking-returns{gap:9px}}
