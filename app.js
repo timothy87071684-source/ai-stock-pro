@@ -261,7 +261,15 @@ function mergeGlobalNewsHistory(incoming){
   const key=String(item.link||item.title||"").toLowerCase();
   if(!key)return;
   const previous=merged.get(key);
-  if(!previous||item.title)merged.set(key,item);
+  if(!previous){
+   merged.set(key,item);
+  }else if(item.translationFailed){
+   // 翻譯服務短暫失敗時，保留瀏覽器中已成功取得的繁中標題。
+   const previousIsTranslated=!previous.translationFailed&&!String(previous.title||"").startsWith("（原文）")&&/[\u3400-\u9fff]/.test(String(previous.title||""));
+   if(!previousIsTranslated)merged.set(key,item);
+  }else{
+   merged.set(key,item);
+  }
  });
  const result=[...merged.values()].sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
  try{localStorage.setItem(GLOBAL_NEWS_STORAGE_KEY,JSON.stringify(result));}catch(error){console.warn("Unable to persist 24-hour news history:",error);}
