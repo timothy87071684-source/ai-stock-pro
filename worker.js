@@ -466,13 +466,13 @@ export default {
         if(has(/car|auto|electric vehicle|汽車|電動車/))sectors.push("汽車／電動車");
         if(has(/retail|consumer|零售|消費/))sectors.push("消費");
         if(!sectors.length)sectors.push("跨產業／待確認");
-        const impact=geoEscalation||oilSupplyTight||has(/central bank|federal reserve|fed decision|rate decision|emergency|default|bank failure|tariff|sanction|央行|聯準會|利率決策|違約|銀行倒閉|全面關稅|重大制裁/)? "高":rules.length?"中":"低";
+        const directionalCount=rules.filter(r=>r[0]!==0).length;\n        const impact=geoEscalation||oilSupplyTight||has(/central bank|federal reserve|fed decision|rate decision|emergency|default|bank failure|tariff|sanction|央行|聯準會|利率決策|違約|銀行倒閉|全面關稅|重大制裁/)? "高":directionalCount?"中":"低";
         const horizon=geoEscalation||geoDeescalation||oilSupplyTight||oilSupplyLoose||twdStrong||twdWeak||has(/central bank|rate|inflation|gdp|recession|央行|利率|通膨|衰退/)? "短中期":"短期";
         let reason=rules.length?rules.map(r=>r[1]).join("；")+"。此為標題層級初判，須再核對事件規模、持續時間與市場是否已提前反映。":"標題缺乏明確方向訊號，暫列中性，需觀察價格與官方資訊。";
         if(twdStrong||twdWeak||twdVolatile)reason+=" 台幣影響並非單向：升值通常壓抑出口商換算營收、降低進口成本；貶值則可能相反，仍須看企業避險與成本結構。";
         if(oilSupplyTight||oilSupplyLoose||oilDemandWeak)reason+=" 油價需區分供給與需求：供給受阻推升成本，需求疲弱則可能反映景氣轉差。";
         const counterRisk=geoEscalation?"若衝突未擴大、出現停火或市場已充分反映，避險壓力可能回落。":geoDeescalation?"若協議脆弱或衝突再起，風險溢價可能重新上升。":oilSupplyTight?"若供應快速恢復或需求轉弱，油價可能回落。":oilSupplyLoose||oilDemandWeak?"若地緣風險升高或產油國再度減產，油價可能反彈。":twdStrong?"若資金流入與升值趨勢延續，出口商匯兌壓力可能加大；進口商成本則可能下降。":twdWeak?"若貶值推升原料與能源成本，部分企業獲利可能受壓。":sentiment==="偏多"?"若利多已提前反映或後續指引轉弱，可能利多出盡。":sentiment==="偏空"?"若消息已充分反映或出現緩解措施，市場可能反彈。":"等待完整報導、官方資料及市場價格確認。";
-        const confidence=rules.length>=2?"中":rules.length===1?"低至中":"低";
+        const confidence=directionalCount>=2?"中":directionalCount===1?"低至中":"低";
         return {sentiment,sentimentReason:reason,impact,impactMarkets:markets,impactSectors:sectors,horizon,counterRisk,confidence};
       };
       const items = await Promise.all(rawItems.map(async item => {
