@@ -402,16 +402,29 @@ export default {
         return true;
       }).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, 80);
       const translateTitle = async title => {
-        if (/[\u3400-\u9fff]/.test(title)) return title;
+        const hasEnglish = /[A-Za-z]{3,}/.test(title);
+        if (!hasEnglish) return title;
         try {
           const endpoint = new URL("https://translate.googleapis.com/translate_a/single");
           endpoint.search = new URLSearchParams({ client: "gtx", sl: "auto", tl: "zh-TW", dt: "t", q: title }).toString();
           const response = await fetch(endpoint, { cf: { cacheTtl: 3600, cacheEverything: true } });
-          if (!response.ok) return title;
-          const result = await response.json();
-          const translated = (result[0] || []).map(part => part[0] || "").join("").trim();
-          return translated || title;
-        } catch (_) { return title; }
+          if (response.ok) {
+            const result = await response.json();
+            const translated = (result[0] || []).map(part => part[0] || "").join("").trim();
+            if (translated && /[\u3400-\u9fff]/.test(translated)) return translated;
+          }
+        } catch (_) {}
+        try {
+          const endpoint = new URL("https://api.mymemory.translated.net/get");
+          endpoint.search = new URLSearchParams({ q: title.slice(0, 450), langpair: "en|zh-TW" }).toString();
+          const response = await fetch(endpoint, { cf: { cacheTtl: 3600, cacheEverything: true } });
+          if (response.ok) {
+            const result = await response.json();
+            const translated = String(result?.responseData?.translatedText || "").trim();
+            if (translated && /[\u3400-\u9fff]/.test(translated) && !/MYMEMORY WARNING/i.test(translated)) return translated;
+          }
+        } catch (_) {}
+        return "外電快訊（中文翻譯暫時無法取得，請點擊查看來源）";
       };
       const classify = (originalTitle, translatedTitle, category) => {
         const t=(originalTitle+" "+translatedTitle).toLowerCase();
