@@ -405,7 +405,7 @@ export default {
         const hasEnglish = /[A-Za-z]{3,}/.test(title);
         if (!hasEnglish) return { title, failed: false };
         // 先查 Cloudflare Cache；同一標題在 7 天內不重複消耗外部翻譯額度。
-        const cacheKey = new Request("https://ai-stock-pro-translation-cache.invalid/v1/" + encodeURIComponent(title));
+        const cacheKey = new Request(new URL("/__translation-cache/v1/" + encodeURIComponent(title), url.origin).toString());
         try {
           const cached = await caches.default.match(cacheKey);
           if (cached) {
