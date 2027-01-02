@@ -404,7 +404,16 @@ export default {
       const translateTitle = async title => {
         const hasEnglish = /[A-Za-z]{3,}/.test(title);
         if (!hasEnglish) return { title, failed: false };
-        // Google 非官方免費翻譯端點容易因瞬間大量並發而回傳 429；由外層佇列限流，並做短暫重試。
+        // 先查 Cloudflare Cache；同一標題在 7 天內不重複消耗外部翻譯額度。
+        const cacheKey = new Request("https://ai-stock-pro-translation-cache.invalid/v1/" + encodeURIComponent(title));
+        try {
+          const cached = await caches.default.match(cacheKey);
+          if (cached) {
+            const value = await cached.json();
+            if (value?.title && !value.failed) return value;
+          }
+        } catch (_) {}
+        // Google 翻譯限流時再退回 MyMemory；降低並發，避免 80 則快訊同時打滿免費端點。
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
             const endpoint = new URL("https://translate.googleapis.com/translate_a/single");
@@ -416,13 +425,16 @@ export default {
             if (response.ok) {
               const result = await response.json();
               const translated = (result[0] || []).map(part => part[0] || "").join("").trim();
-              if (translated && /[\u3400-\u9fff]/.test(translated)) return { title: translated, failed: false };
+              if (translated && /[\u3400-\u9fff]/.test(translated)) {
+                const value = { title: translated, failed: false };
+                try { await caches.default.put(cacheKey, new Response(JSON.stringify(value), { headers: { "content-type": "application/json", "cache-control": "public, max-age=604800" } })); } catch (_) {}
+                return value;
+              }
             }
             if (response.status !== 429 && response.status < 500) break;
           } catch (_) {}
-          if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 350));
+          if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 500));
         }
-        // MyMemory 免費匿名額度約每日 5,000 字元，僅作低頻備援，避免過長標題消耗額度。
         try {
           const endpoint = new URL("https://api.mymemory.translated.net/get");
           endpoint.search = new URLSearchParams({ q: title.slice(0, 350), langpair: "en|zh-TW" }).toString();
@@ -433,10 +445,14 @@ export default {
           if (response.ok) {
             const result = await response.json();
             const translated = String(result?.responseData?.translatedText || "").trim();
-            if (translated && /[\u3400-\u9fff]/.test(translated) && !/MYMEMORY WARNING/i.test(translated)) return { title: translated, failed: false };
+            if (translated && /[\u3400-\u9fff]/.test(translated) && !/MYMEMORY WARNING/i.test(translated)) {
+              const value = { title: translated, failed: false };
+              try { await caches.default.put(cacheKey, new Response(JSON.stringify(value), { headers: { "content-type": "application/json", "cache-control": "public, max-age=604800" } })); } catch (_) {}
+              return value;
+            }
           }
         } catch (_) {}
-        // 保留原文，避免用錯誤提示取代真正新聞標題。
+        // 失敗時保留原文；前端不得用失敗結果覆蓋已成功快取的中文標題。
         return { title: "（原文）" + title, failed: true };
       };
       const classify = (originalTitle, translatedTitle, category) => {
@@ -491,7 +507,7 @@ export default {
       // 最多 4 條翻譯請求同時執行，避免 80 則新聞一次湧入造成上游 429。
       const items = new Array(rawItems.length);
       let translationIndex = 0;
-      const translationWorkers = Array.from({ length: Math.min(4, rawItems.length) }, async () => {
+      const translationWorkers = Array.from({ length: Math.min(2, rawItems.length) }, async () => {
         while (translationIndex < rawItems.length) {
           const index = translationIndex++;
           const item = rawItems[index];
