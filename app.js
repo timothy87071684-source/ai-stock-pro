@@ -261,7 +261,7 @@ function mergeGlobalNewsHistory(incoming){
   const key=String(item.link||item.title||"").toLowerCase();
   if(!key)return;
   const previous=merged.get(key);
-  if(!previous||(!previous.title&&item.title))merged.set(key,item);
+  if(!previous||item.title)merged.set(key,item);
  });
  const result=[...merged.values()].sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
  try{localStorage.setItem(GLOBAL_NEWS_STORAGE_KEY,JSON.stringify(result));}catch(error){console.warn("Unable to persist 24-hour news history:",error);}
