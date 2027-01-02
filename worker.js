@@ -403,28 +403,41 @@ export default {
       }).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, 80);
       const translateTitle = async title => {
         const hasEnglish = /[A-Za-z]{3,}/.test(title);
-        if (!hasEnglish) return title;
-        try {
-          const endpoint = new URL("https://translate.googleapis.com/translate_a/single");
-          endpoint.search = new URLSearchParams({ client: "gtx", sl: "auto", tl: "zh-TW", dt: "t", q: title }).toString();
-          const response = await fetch(endpoint, { cf: { cacheTtl: 3600, cacheEverything: true } });
-          if (response.ok) {
-            const result = await response.json();
-            const translated = (result[0] || []).map(part => part[0] || "").join("").trim();
-            if (translated && /[\u3400-\u9fff]/.test(translated)) return translated;
-          }
-        } catch (_) {}
+        if (!hasEnglish) return { title, failed: false };
+        // Google 非官方免費翻譯端點容易因瞬間大量並發而回傳 429；由外層佇列限流，並做短暫重試。
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const endpoint = new URL("https://translate.googleapis.com/translate_a/single");
+            endpoint.search = new URLSearchParams({ client: "gtx", sl: "auto", tl: "zh-TW", dt: "t", q: title }).toString();
+            const response = await fetch(endpoint, {
+              headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0" },
+              cf: { cacheTtl: 86400, cacheEverything: true }
+            });
+            if (response.ok) {
+              const result = await response.json();
+              const translated = (result[0] || []).map(part => part[0] || "").join("").trim();
+              if (translated && /[\u3400-\u9fff]/.test(translated)) return { title: translated, failed: false };
+            }
+            if (response.status !== 429 && response.status < 500) break;
+          } catch (_) {}
+          if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 350));
+        }
+        // MyMemory 免費匿名額度約每日 5,000 字元，僅作低頻備援，避免過長標題消耗額度。
         try {
           const endpoint = new URL("https://api.mymemory.translated.net/get");
-          endpoint.search = new URLSearchParams({ q: title.slice(0, 450), langpair: "en|zh-TW" }).toString();
-          const response = await fetch(endpoint, { cf: { cacheTtl: 3600, cacheEverything: true } });
+          endpoint.search = new URLSearchParams({ q: title.slice(0, 350), langpair: "en|zh-TW" }).toString();
+          const response = await fetch(endpoint, {
+            headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0" },
+            cf: { cacheTtl: 86400, cacheEverything: true }
+          });
           if (response.ok) {
             const result = await response.json();
             const translated = String(result?.responseData?.translatedText || "").trim();
-            if (translated && /[\u3400-\u9fff]/.test(translated) && !/MYMEMORY WARNING/i.test(translated)) return translated;
+            if (translated && /[\u3400-\u9fff]/.test(translated) && !/MYMEMORY WARNING/i.test(translated)) return { title: translated, failed: false };
           }
         } catch (_) {}
-        return "外電快訊（中文翻譯暫時無法取得，請點擊查看來源）";
+        // 保留原文，避免用錯誤提示取代真正新聞標題。
+        return { title: "（原文）" + title, failed: true };
       };
       const classify = (originalTitle, translatedTitle, category) => {
         const t=(originalTitle+" "+translatedTitle).toLowerCase();
@@ -475,10 +488,25 @@ export default {
         const confidence=directionalCount>=2?"中":directionalCount===1?"低至中":"低";
         return {sentiment,sentimentReason:reason,impact,impactMarkets:markets,impactSectors:sectors,horizon,counterRisk,confidence};
       };
-      const items = await Promise.all(rawItems.map(async item => {
-        const titleZh = await translateTitle(item.title);
-        return { ...item, originalTitle: item.title, title: titleZh, ...classify(item.title, titleZh, item.category) };
-      }));
+      // 最多 4 條翻譯請求同時執行，避免 80 則新聞一次湧入造成上游 429。
+      const items = new Array(rawItems.length);
+      let translationIndex = 0;
+      const translationWorkers = Array.from({ length: Math.min(4, rawItems.length) }, async () => {
+        while (translationIndex < rawItems.length) {
+          const index = translationIndex++;
+          const item = rawItems[index];
+          const translated = await translateTitle(item.title);
+          const titleZh = translated.title;
+          items[index] = {
+            ...item,
+            originalTitle: item.title,
+            title: titleZh,
+            translationFailed: translated.failed,
+            ...classify(item.title, titleZh, item.category)
+          };
+        }
+      });
+      await Promise.all(translationWorkers);
       return json({
         ok: true,
         source: "多來源 RSS（繁體中文翻譯、加權事件分類與市場影響初判）",
