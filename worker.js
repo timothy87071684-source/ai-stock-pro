@@ -428,39 +428,52 @@ export default {
       };
       const classify = (originalTitle, translatedTitle, category) => {
         const t=(originalTitle+" "+translatedTitle).toLowerCase();
-        const rules=[
-          [3,"企業獲利／需求改善",/(beats? estimates?|earnings beat|profit (?:rises|jumps|growth)|revenue (?:rises|growth|beats)|raises? (?:its )?(?:full.year )?forecast|raises? guidance|upgrade[ds]?|record (?:profit|revenue|orders)|strong demand|獲利(?:成長|增加|優於預期)|營收(?:成長|創高)|優於預期|上調(?:財測|展望)|調升評等|訂單(?:增加|成長)|需求強勁)/i],
-          [2,"政策／流動性偏寬鬆",/(rate cut|cuts? interest rates?|dovish|easing policy|降息|寬鬆政策|降準)/i],
-          [2,"風險偏好改善",/(trade deal|ceasefire|peace deal|tensions? ease|tariff relief|關稅豁免|貿易協議|達成協議|停火|緊張局勢緩和)/i],
-          [-3,"企業獲利／需求惡化",/(miss(es|ed)? estimates?|profit warning|cuts? (?:its )?(?:full.year )?forecast|lowers? guidance|downgrade[ds]?|weak demand|orders? plunge|revenue (?:falls|declines)|獲利警訊|低於預期|不如預期|下修(?:財測|展望)|調降評等|需求疲弱|訂單下滑|營收衰退)/i],
-          [-2,"通膨／利率壓力",/(inflation (?:accelerat|surpris|hotter)|rate hike|hawkish|bond yields? (?:surge|jump)|升息|通膨(?:升溫|高於預期)|殖利率(?:飆升|上升))/i],
-          [-3,"地緣政治／供應中斷",/(war|invasion|missile|military strike|blockade|sanction|supply disruption|shipping disruption|戰爭|入侵|飛彈|軍事攻擊|封鎖|制裁|供應中斷|航運受阻)/i],
-          [-2,"經濟／金融壓力",/(recession|default|bank failure|bankruptcy|credit crisis|unemployment (?:surges|rises)|裁員潮|經濟衰退|違約|銀行倒閉|金融危機|失業率上升)/i],
-          [-1,"市場價格下跌",/(sell.?off|market rout|crash|plunges?|tumbles?|slumps?|falls? sharply|暴跌|崩跌|重挫|大跌)/i]
-        ];
-        const hits=rules.filter(r=>r[2].test(t)), score=hits.reduce((n,r)=>n+r[0],0);
-        const bull=hits.some(r=>r[0]>0), bear=hits.some(r=>r[0]<0);
+        const has=(re)=>re.test(t);
+        const rules=[];
+        const geoEscalation=has(/war|invasion|missile|military strike|blockade|new sanctions?|conflict escalat|troops? deploy|戰爭|入侵|飛彈|軍事攻擊|封鎖|新增制裁|衝突升級|增兵/);
+        const geoDeescalation=has(/ceasefire|peace deal|peace talks|withdrawal|tensions? ease|sanctions? lifted|停火|和平協議|和談|撤軍|緊張局勢緩和|解除制裁/);
+        const oilSupplyTight=has(/oil supply disruption|production cut|output cut|opec.{0,20}cut|pipeline attack|shipping disruption|strait.{0,20}closed|crude.{0,20}(surge|jumps?)|油供應中斷|減產|減供|產量下調|油管遇襲|航運受阻|油輪受阻|油價(?:飆升|大漲)/);
+        const oilSupplyLoose=has(/output increase|production boost|opec.{0,20}(increase|raise)|supply glut|inventory build|crude.{0,20}(slump|plunge)|增產|增供|產量增加|庫存大增|供給過剩|油價(?:暴跌|重挫)/);
+        const oilDemandWeak=has(/weak oil demand|demand concerns|slowdown in china|global growth fears|需求疲弱|需求下滑|需求放緩|經濟放緩.*油價/);
+        const twdStrong=has(/taiwan dollar strengthens?|new taiwan dollar rises?|twd appreciates?|台幣升值|新台幣升值|新台幣走強/);
+        const twdWeak=has(/taiwan dollar weakens?|new taiwan dollar falls?|twd depreciates?|台幣貶值|新台幣貶值|新台幣走弱/);
+        const twdVolatile=has(/taiwan dollar volatility|twd volatility|台幣劇烈波動|新台幣波動加劇/);
+        if(geoEscalation)rules.push([-2,"地緣政治升溫／風險趨避"]);
+        if(geoDeescalation)rules.push([2,"地緣政治緩和／風險偏好改善"]);
+        if(oilSupplyTight)rules.push([-2,"原油供給受阻／能源成本上升"]);
+        if(oilSupplyLoose)rules.push([2,"原油供給增加／能源成本下降"]);
+        if(oilDemandWeak)rules.push([-1,"原油需求疲弱／景氣疑慮"]);
+        if(twdStrong)rules.push([0,"台幣升值：出口商匯兌壓力、進口成本下降"]);
+        if(twdWeak)rules.push([0,"台幣貶值：出口商匯兌可能受惠、進口成本上升"]);
+        if(twdVolatile)rules.push([0,"台幣波動加劇：匯率風險升高"]);
+        const positive=has(/beats? estimates?|earnings beat|profit (?:rises|jumps|growth)|revenue (?:rises|growth|beats)|raises? guidance|upgrade[ds]?|record (?:profit|revenue|orders)|strong demand|獲利(?:成長|增加|優於預期)|營收(?:成長|創高)|優於預期|上調(?:財測|展望)|調升評等|訂單(?:增加|成長)|需求強勁|降息|寬鬆政策|降準|貿易協議|關稅豁免/);
+        const negative=has(/miss(es|ed)? estimates?|profit warning|lowers? guidance|downgrade[ds]?|weak demand|orders? plunge|revenue (?:falls|declines)|獲利警訊|低於預期|不如預期|下修(?:財測|展望)|調降評等|需求疲弱|訂單下滑|營收衰退|rate hike|hawkish|inflation (?:accelerat|surpris|hotter)|升息|通膨(?:升溫|高於預期)|recession|default|bank failure|bankruptcy|credit crisis|經濟衰退|違約|銀行倒閉|金融危機/);
+        if(positive)rules.push([2,"企業／政策利多"]);
+        if(negative)rules.push([-2,"企業／總經利空"]);
+        const score=rules.reduce((n,r)=>n+r[0],0);
         const sentiment=score>=2?"偏多":score<=-2?"偏空":"中性／待觀察";
         const markets=[];
-        if(/taiwan|taipei|台灣|台股|台積電|聯發科|鴻海|台指/i.test(t))markets.push("台股");
-        if(/u\.s\.|united states|wall street|nasdaq|s&p|dow|美股|美國|聯準會|fed/i.test(t))markets.push("美股");
-        if(/china|chinese|中國|北京|人民幣/i.test(t))markets.push("中港股市");
-        if(/japan|日本|日圓|日銀/i.test(t))markets.push("日股／日圓");
-        if(/europe|european|ecb|歐洲|歐元/i.test(t))markets.push("歐股／歐元");
+        if(has(/taiwan|taipei|台灣|台股|台積電|聯發科|鴻海|台指|新台幣|台幣/))markets.push("台股／台幣");
+        if(has(/u\\.s\\.|united states|wall street|nasdaq|s&p|dow|美股|美國|聯準會|fed/))markets.push("美股");
+        if(has(/china|chinese|中國|北京|人民幣/))markets.push("中港股市");
+        if(has(/japan|日本|日圓|日銀/))markets.push("日股／日圓");
+        if(has(/europe|european|ecb|歐洲|歐元/))markets.push("歐股／歐元");
         if(!markets.length)markets.push("全球市場");
         const sectors=[];
-        if(/semiconductor|chip|foundry|wafer|ai server|artificial intelligence|gpu|半導體|晶片|晶圓|ai伺服器|人工智慧|輝達|台積電/i.test(t))sectors.push("半導體／AI");
-        if(/bank|金融|financial|credit|loan|債券|bond|yield|殖利率/i.test(t))sectors.push("金融／債券");
-        if(/oil|crude|能源|天然氣/i.test(t))sectors.push("能源");
-        if(/car|auto|electric vehicle|汽車|電動車/i.test(t))sectors.push("汽車／電動車");
-        if(/retail|consumer|零售|消費/i.test(t))sectors.push("消費");
+        if(has(/semiconductor|chip|foundry|wafer|ai server|artificial intelligence|gpu|半導體|晶片|晶圓|ai伺服器|人工智慧|輝達|台積電/))sectors.push("半導體／AI");
+        if(has(/oil|crude|opec|petroleum|原油|油價|石油|能源|天然氣/))sectors.push("能源／航運");
+        if(has(/bank|金融|financial|credit|loan|債券|bond|yield|殖利率|匯率|currency|dollar|台幣|新台幣/))sectors.push("金融／匯率");
+        if(has(/car|auto|electric vehicle|汽車|電動車/))sectors.push("汽車／電動車");
+        if(has(/retail|consumer|零售|消費/))sectors.push("消費");
         if(!sectors.length)sectors.push("跨產業／待確認");
-        const high=/(war|invasion|military strike|central bank|federal reserve|fed decision|rate decision|emergency|default|bank failure|tariff|sanction|戰爭|軍事攻擊|央行|聯準會|利率決策|違約|銀行倒閉|全面關稅|重大制裁)/i.test(t);
-        const impact=high?"高":hits.length?"中":"低";
-        const horizon=/(war|invasion|strike|tariff|sanction|central bank|rate|inflation|gdp|recession|戰爭|攻擊|關稅|制裁|央行|利率|通膨|衰退)/i.test(t)?"短中期":"短期";
-        const reason=sentiment==="中性／待觀察"?(bull&&bear?"正負訊號並存，須比較事件規模、政策細節及市場預期。":"標題證據不足，需閱讀內文並觀察市場反應。"):hits.slice(0,2).map(r=>r[1]).join("；")+"。尚未確認市場是否已提前反映。";
-        const counterRisk=/rate cut|降息/i.test(t)?"若降息反映經濟急速轉弱，股市可能不漲反跌。":/tariff|關稅|sanction|制裁|war|戰爭/i.test(t)?"若談判緩和、政策豁免或供應鏈替代，實際衝擊可能低於預期。":sentiment==="偏多"?"若利多已提前反映或後續指引轉弱，可能利多出盡。":sentiment==="偏空"?"若消息已充分反映或出現緩解措施，市場可能反彈。":"等待完整報導、官方資料及市場價格確認。";
-        return {sentiment,sentimentReason:reason,impact,impactMarkets:markets,impactSectors:sectors,horizon,counterRisk,confidence:hits.length>=2&&!(bull&&bear)?"中":hits.length?"低至中":"低"};
+        const impact=geoEscalation||oilSupplyTight||has(/central bank|federal reserve|fed decision|rate decision|emergency|default|bank failure|tariff|sanction|央行|聯準會|利率決策|違約|銀行倒閉|全面關稅|重大制裁/)? "高":rules.length?"中":"低";
+        const horizon=geoEscalation||geoDeescalation||oilSupplyTight||oilSupplyLoose||twdStrong||twdWeak||has(/central bank|rate|inflation|gdp|recession|央行|利率|通膨|衰退/)? "短中期":"短期";
+        let reason=rules.length?rules.map(r=>r[1]).join("；")+"。此為標題層級初判，須再核對事件規模、持續時間與市場是否已提前反映。":"標題缺乏明確方向訊號，暫列中性，需觀察價格與官方資訊。";
+        if(twdStrong||twdWeak||twdVolatile)reason+=" 台幣影響並非單向：升值通常壓抑出口商換算營收、降低進口成本；貶值則可能相反，仍須看企業避險與成本結構。";
+        if(oilSupplyTight||oilSupplyLoose||oilDemandWeak)reason+=" 油價需區分供給與需求：供給受阻推升成本，需求疲弱則可能反映景氣轉差。";
+        const counterRisk=geoEscalation?"若衝突未擴大、出現停火或市場已充分反映，避險壓力可能回落。":geoDeescalation?"若協議脆弱或衝突再起，風險溢價可能重新上升。":oilSupplyTight?"若供應快速恢復或需求轉弱，油價可能回落。":oilSupplyLoose||oilDemandWeak?"若地緣風險升高或產油國再度減產，油價可能反彈。":twdStrong?"若資金流入與升值趨勢延續，出口商匯兌壓力可能加大；進口商成本則可能下降。":twdWeak?"若貶值推升原料與能源成本，部分企業獲利可能受壓。":sentiment==="偏多"?"若利多已提前反映或後續指引轉弱，可能利多出盡。":sentiment==="偏空"?"若消息已充分反映或出現緩解措施，市場可能反彈。":"等待完整報導、官方資料及市場價格確認。";
+        const confidence=rules.length>=2?"中":rules.length===1?"低至中":"低";
+        return {sentiment,sentimentReason:reason,impact,impactMarkets:markets,impactSectors:sectors,horizon,counterRisk,confidence};
       };
       const items = await Promise.all(rawItems.map(async item => {
         const titleZh = await translateTitle(item.title);
